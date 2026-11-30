@@ -1,147 +1,160 @@
-import { TaxComparisonResult, TaxScenario } from "@/types";
+import { FilingContext, FilingSummary, StartupContext, StartupSummary } from "@/types";
 
 export const formatINR = (amount: number): string => {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
+  const neg = amount < 0;
+  return `${neg ? "-" : ""}₹${Math.abs(Math.round(amount)).toLocaleString("en-IN")}`;
 };
 
-/**
- * Calculates Indian Income Tax for FY 2025-26 under both Old and New Regimes.
- */
-export function calculateTaxComparison(scenario: TaxScenario): TaxComparisonResult {
-  const {
-    grossIncome,
-    isSalaried,
-    deduction80C,
-    deduction80D,
-    deduction80CCD1B,
-    hraExempt,
-    homeLoanInterest80EEA,
-  } = scenario;
+const NEW_REGIME_SLABS = [
+  { range: "₹0 - ₹4,00,000", lower: 0, upper: 400000, rate: 0 },
+  { range: "₹4,00,001 - ₹8,00,000", lower: 400000, upper: 800000, rate: 0.05 },
+  { range: "₹8,00,001 - ₹12,00,000", lower: 800000, upper: 1200000, rate: 0.1 },
+  { range: "₹12,00,001 - ₹16,00,000", lower: 1200000, upper: 1600000, rate: 0.15 },
+  { range: "₹16,00,001 - ₹20,00,000", lower: 1600000, upper: 2000000, rate: 0.2 },
+  { range: "₹20,00,001 - ₹24,00,000", lower: 2000000, upper: 2400000, rate: 0.25 },
+  { range: "Above ₹24,00,000", lower: 2400000, upper: Infinity, rate: 0.3 },
+];
 
-  // ---------------- NEW REGIME (Sec 115BAC - FY 2025-26) ----------------
-  // Standard Deduction: ₹75,000 for salaried, ₹0 for non-salaried
-  const newStdDed = isSalaried ? 75000 : 0;
-  const newTaxable = Math.max(0, grossIncome - newStdDed);
+const round10 = (n: number) => Math.round(n / 10) * 10;
 
-  const newSlabs = [
-    { range: "₹0 - ₹3,00,000", lower: 0, upper: 300000, rate: 0 },
-    { range: "₹3,00,001 - ₹7,00,000", lower: 300000, upper: 700000, rate: 0.05 },
-    { range: "₹7,00,001 - ₹10,00,000", lower: 700000, upper: 1000000, rate: 0.1 },
-    { range: "₹10,00,001 - ₹12,00,000", lower: 1000000, upper: 1200000, rate: 0.15 },
-    { range: "₹12,00,001 - ₹15,00,000", lower: 1200000, upper: 1500000, rate: 0.2 },
-    { range: "Above ₹15,00,000", lower: 1500000, upper: Infinity, rate: 0.3 },
-  ];
+export function calculateNewRegimeLive(ctx: FilingContext): FilingSummary {
+  const isSalariedOrPensioner = ctx.employment_type === "Salaried" || ctx.employment_type === "Pensioner" || ctx.employment_type === undefined;
+  const customIncome = (ctx.custom_items || []).filter((i) => i.category === "income").reduce((s, i) => s + Math.max(0, i.amount), 0);
+  const customDeduction = (ctx.custom_items || []).filter((i) => i.category === "deduction").reduce((s, i) => s + Math.max(0, i.amount), 0);
+  const customCredit = (ctx.custom_items || []).filter((i) => i.category === "tax_credit").reduce((s, i) => s + Math.max(0, i.amount), 0);
 
-  let newBaseTax = 0;
-  const newSlabBreakdown: { range: string; rate: number; tax: number }[] = [];
+  const salary = Math.max(0, ctx.gross_salary_income || 0);
+  const pension = Math.max(0, ctx.pension_income || 0);
+  const savingsInt = Math.max(0, ctx.savings_interest || 0);
+  const fdRdInt = Math.max(0, ctx.fd_rd_interest || 0);
+  const dividends = Math.max(0, ctx.dividend_income || 0);
+  const otherSources = Math.max(0, ctx.other_sources_income || 0) + customIncome;
+  const stcg = Math.max(0, ctx.capital_gains_stcg || 0);
+  const ltcgEq = Math.max(0, ctx.capital_gains_ltcg || 0);
+  const ltcgOther = Math.max(0, ctx.capital_gains_ltcg_other || 0);
 
-  for (const s of newSlabs) {
-    if (newTaxable > s.lower) {
-      const taxableInSlab = Math.min(newTaxable, s.upper) - s.lower;
-      const taxForSlab = taxableInSlab * s.rate;
-      newBaseTax += taxForSlab;
-      newSlabBreakdown.push({
-        range: s.range,
-        rate: s.rate * 100,
-        tax: Math.round(taxForSlab),
-      });
+  const normalIncome = salary + pension + savingsInt + fdRdInt + dividends + otherSources;
+  const totalCapitalGains = stcg + ltcgEq + ltcgOther;
+  const grossTotalIncome = normalIncome + totalCapitalGains;
+
+  const stdDed = (ctx.standard_deduction_applicable ?? isSalariedOrPensioner) && (salary > 0 || pension > 0) ? Math.min(75000, salary + pension) : 0;
+  const nps80ccd2 = Math.max(0, ctx.employer_nps_contribution || 0);
+  const agniveer = Math.max(0, ctx.agniveer_corpus_contribution || 0);
+  const familyPension = Math.min(25000, Math.max(0, ctx.family_pension_deduction || 0));
+  const totalAllowableDeductions = stdDed + nps80ccd2 + agniveer + familyPension + customDeduction;
+
+  const netNormalTaxable = round10(Math.max(0, normalIncome - totalAllowableDeductions));
+  const netTaxableIncome = round10(netNormalTaxable + totalCapitalGains);
+
+  let slabTaxRaw = 0;
+  const breakdown: { range: string; rate_pct: number; taxable_in_slab: number; tax: number }[] = [];
+  for (const s of NEW_REGIME_SLABS) {
+    if (netNormalTaxable > s.lower) {
+      const part = Math.min(netNormalTaxable, s.upper) - s.lower;
+      const t = part * s.rate;
+      slabTaxRaw += t;
+      breakdown.push({ range: s.range, rate_pct: s.rate * 100, taxable_in_slab: part, tax: Math.round(t) });
     } else {
-      newSlabBreakdown.push({ range: s.range, rate: s.rate * 100, tax: 0 });
+      breakdown.push({ range: s.range, rate_pct: s.rate * 100, taxable_in_slab: 0, tax: 0 });
     }
   }
 
-  // Sec 87A rebate for New Regime: full rebate if taxable income <= 7,00,000
-  let newRebate87A = 0;
-  if (newTaxable <= 700000) {
-    newRebate87A = newBaseTax;
-  }
-  const newTaxAfterRebate = Math.max(0, newBaseTax - newRebate87A);
-  const newCess = Math.round(newTaxAfterRebate * 0.04);
-  const newTotalTax = newTaxAfterRebate + newCess;
-
-  // ---------------- OLD REGIME (Itemized Deductions) ----------------
-  // Standard Deduction: ₹50,000 for salaried
-  const oldStdDed = isSalaried ? 50000 : 0;
-  const capped80C = Math.min(150000, Math.max(0, deduction80C || 0));
-  const capped80D = Math.min(100000, Math.max(0, deduction80D || 0));
-  const capped80CCD1B = Math.min(50000, Math.max(0, deduction80CCD1B || 0));
-  const validHRA = Math.max(0, hraExempt || 0);
-  const valid80EEA = Math.min(200000, Math.max(0, homeLoanInterest80EEA || 0));
-
-  const totalDeductions =
-    oldStdDed + capped80C + capped80D + capped80CCD1B + validHRA + valid80EEA;
-  const oldTaxable = Math.max(0, grossIncome - totalDeductions);
-
-  const oldSlabs = [
-    { range: "₹0 - ₹2,50,000", lower: 0, upper: 250000, rate: 0 },
-    { range: "₹2,50,001 - ₹5,00,000", lower: 250000, upper: 500000, rate: 0.05 },
-    { range: "₹5,00,001 - ₹10,00,000", lower: 500000, upper: 1000000, rate: 0.2 },
-    { range: "Above ₹10,00,000", lower: 1000000, upper: Infinity, rate: 0.3 },
-  ];
-
-  let oldBaseTax = 0;
-  const oldSlabBreakdown: { range: string; rate: number; tax: number }[] = [];
-
-  for (const s of oldSlabs) {
-    if (oldTaxable > s.lower) {
-      const taxableInSlab = Math.min(oldTaxable, s.upper) - s.lower;
-      const taxForSlab = taxableInSlab * s.rate;
-      oldBaseTax += taxForSlab;
-      oldSlabBreakdown.push({
-        range: s.range,
-        rate: s.rate * 100,
-        tax: Math.round(taxForSlab),
-      });
-    } else {
-      oldSlabBreakdown.push({ range: s.range, rate: s.rate * 100, tax: 0 });
-    }
+  const normalSlabTax = Math.round(slabTaxRaw);
+  let rebate87A = 0;
+  let marginalRelief = 0;
+  if (ctx.residential_status !== "NRI" && netNormalTaxable <= 1200000) {
+    rebate87A = Math.min(normalSlabTax, 60000);
+  } else if (ctx.residential_status !== "NRI" && netNormalTaxable > 1200000) {
+    const excess = netNormalTaxable - 1200000;
+    if (normalSlabTax > excess) marginalRelief = normalSlabTax - excess;
   }
 
-  // Sec 87A rebate for Old Regime: up to ₹12,500 if taxable income <= 5,00,000
-  let oldRebate87A = 0;
-  if (oldTaxable <= 500000) {
-    oldRebate87A = Math.min(12500, oldBaseTax);
-  }
-  const oldTaxAfterRebate = Math.max(0, oldBaseTax - oldRebate87A);
-  const oldCess = Math.round(oldTaxAfterRebate * 0.04);
-  const oldTotalTax = oldTaxAfterRebate + oldCess;
+  const normalTaxAfterRebate = Math.max(0, normalSlabTax - rebate87A - marginalRelief);
+  const cgTax =
+    Math.round(stcg * 0.2) +
+    Math.round(Math.max(0, ltcgEq - 125000) * 0.125) +
+    Math.round(ltcgOther * 0.125);
 
-  // Comparison
-  let recommendedRegime: "new" | "old" | "tie" = "new";
-  let savings = 0;
+  const beforeSurcharge = normalTaxAfterRebate + cgTax;
+  let surcharge = 0;
+  if (netTaxableIncome > 20000000) surcharge = Math.round(beforeSurcharge * 0.25);
+  else if (netTaxableIncome > 10000000) surcharge = Math.round(beforeSurcharge * 0.15);
+  else if (netTaxableIncome > 5000000) surcharge = Math.round(beforeSurcharge * 0.1);
 
-  if (newTotalTax < oldTotalTax) {
-    recommendedRegime = "new";
-    savings = oldTotalTax - newTotalTax;
-  } else if (oldTotalTax < newTotalTax) {
-    recommendedRegime = "old";
-    savings = newTotalTax - oldTotalTax;
-  } else {
-    recommendedRegime = "tie";
-    savings = 0;
+  const cess = Math.round((beforeSurcharge + surcharge) * 0.04);
+  const grossTaxLiability = beforeSurcharge + surcharge + cess;
+  const totalTaxCredits =
+    Math.max(0, ctx.tds_salary || 0) +
+    Math.max(0, ctx.tds_non_salary || 0) +
+    Math.max(0, ctx.tcs_collected || 0) +
+    Math.max(0, ctx.advance_tax_paid || 0) +
+    customCredit;
+  const netPayableOrRefund = grossTaxLiability - totalTaxCredits;
+
+  let recommendedItr: FilingSummary["recommended_itr_form"] = "ITR-1 (Sahaj)";
+  if (ctx.employment_type === "Freelancer-Consultant" || ctx.employment_type === "Business") {
+    recommendedItr = totalCapitalGains > 0 || grossTotalIncome > 5000000 ? "ITR-2" : "ITR-4 (Sugam)";
+  } else if (totalCapitalGains > 0 || grossTotalIncome > 5000000 || ctx.residential_status === "NRI" || ctx.residential_status === "RNOR") {
+    recommendedItr = "ITR-2";
   }
 
   return {
-    grossIncome,
-    newRegime: {
-      standardDeduction: newStdDed,
-      taxableIncome: newTaxable,
-      baseTax: Math.round(newBaseTax),
-      rebate87A: Math.round(newRebate87A),
-      cess: newCess,
-      totalTax: newTotalTax,
-      slabs: newSlabBreakdown,
-    },
-    oldRegime: {
-      totalDeductions,
-      taxableIncome: oldTaxable,
-      baseTax: Math.round(oldBaseTax),
-      rebate87A: Math.round(oldRebate87A),
-      cess: oldCess,
-      totalTax: oldTotalTax,
-      slabs: oldSlabBreakdown,
-    },
-    recommendedRegime,
-    savings,
+    assessment_year: ctx.assessment_year || "2026-27",
+    gross_total_income: grossTotalIncome,
+    total_allowable_deductions: totalAllowableDeductions,
+    net_taxable_income: netTaxableIncome,
+    slab_wise_tax_breakdown: breakdown,
+    normal_slab_tax: normalTaxAfterRebate,
+    capital_gains_tax: cgTax,
+    section_87a_rebate_applied: rebate87A,
+    marginal_relief_applied: marginalRelief,
+    surcharge_and_cess: surcharge + cess,
+    gross_tax_liability: grossTaxLiability,
+    total_tax_credits: totalTaxCredits,
+    net_tax_payable_or_refund: netPayableOrRefund,
+    effective_tax_rate: grossTotalIncome > 0 ? Math.round((grossTaxLiability / grossTotalIncome) * 10000) / 100 : 0,
+    recommended_itr_form: recommendedItr,
+    step_by_step_filing_checklist: [],
+    math_trace: [],
+  };
+}
+
+export function calculateStartupLive(ctx: StartupContext): StartupSummary {
+  const structure = ctx.entity_structure || "PvtLtd";
+  const revenue = Math.max(0, ctx.annual_revenue || 0);
+  const netProfit = Math.max(0, ctx.net_profit || 0);
+  const rd = Math.max(0, ctx.rd_expenditure || 0);
+  const techCapex = Math.max(0, ctx.tech_capex || 0);
+  const techGst = Math.max(0, ctx.tech_gst_paid || Math.round(techCapex * 0.18));
+  const founderSalary = Math.max(0, ctx.founder_salary || 0);
+  const esopSpread = Math.max(0, (ctx.esop_fmv || 0) - (ctx.esop_exercise_price || 0));
+
+  const techDep = Math.round(techCapex * 0.4);
+  const taxableProfit = Math.max(0, netProfit - rd - techDep);
+  const corpRate = structure === "PvtLtd" ? 0.25168 : structure === "LLP" ? 0.312 : 0.3;
+  const taxWithout = structure === "SoleProp"
+    ? calculateNewRegimeLive({ gross_salary_income: taxableProfit, employment_type: "Business", standard_deduction_applicable: false }).gross_tax_liability
+    : Math.round(taxableProfit * corpRate);
+  const taxWith = ctx.dpiit_recognized && ctx.sec_80iac_approved && structure !== "SoleProp" ? 0 : taxWithout;
+
+  const founderPersonal = founderSalary > 0
+    ? calculateNewRegimeLive({ gross_salary_income: founderSalary, employment_type: structure === "PvtLtd" ? "Salaried" : "Business" }).gross_tax_liability
+    : 0;
+
+  return {
+    entity_structure: structure,
+    annual_revenue: revenue,
+    net_profit: netProfit,
+    corporate_tax_without_80iac: taxWithout,
+    corporate_tax_with_80iac: taxWith,
+    tax_saved_80iac: taxWithout - taxWith,
+    rd_deduction_35_2ab: rd,
+    tech_depreciation_sec32: techDep,
+    gst_itc_credit: techGst,
+    esop_perquisite_value: esopSpread,
+    esop_tax_deferred_192_1c: Boolean(ctx.dpiit_recognized && ctx.sec_80iac_approved),
+    founder_personal_tax: founderPersonal,
+    recommendations: [],
+    math_trace: [],
   };
 }

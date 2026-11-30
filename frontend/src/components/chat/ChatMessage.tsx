@@ -308,6 +308,95 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           <div>{renderMarkdown(content)}</div>
         )}
 
+        {/* Structured AY 2026-27 Filing Summary Card */}
+        {message.filing_summary && (
+          <div className="mt-3.5 p-3 rounded-xl bg-black/30 border border-indigo-500/25 space-y-2 text-xs font-mono tabular-nums">
+            <div className="flex items-center justify-between">
+              <span className="font-sans font-semibold text-indigo-300">
+                Filing Summary (AY {message.filing_summary.assessment_year})
+              </span>
+              <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-indigo-200 text-[10px]">
+                {message.filing_summary.recommended_itr_form}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">Gross Income</div>
+                <div className="text-white font-semibold">₹{Math.round(message.filing_summary.gross_total_income).toLocaleString("en-IN")}</div>
+              </div>
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">87A / Relief</div>
+                <div className="text-emerald-400 font-semibold">
+                  ₹{Math.round(message.filing_summary.section_87a_rebate_applied + message.filing_summary.marginal_relief_applied).toLocaleString("en-IN")}
+                </div>
+              </div>
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">Gross Tax</div>
+                <div className="text-white font-semibold">₹{Math.round(message.filing_summary.gross_tax_liability).toLocaleString("en-IN")}</div>
+              </div>
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">
+                  {message.filing_summary.net_tax_payable_or_refund >= 0 ? "Tax Payable" : "Refund Due"}
+                </div>
+                <div className={`font-semibold ${message.filing_summary.net_tax_payable_or_refund >= 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                  ₹{Math.round(Math.abs(message.filing_summary.net_tax_payable_or_refund)).toLocaleString("en-IN")}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Reconciliation & SFT Alerts */}
+        {message.reconciliation_alerts && message.reconciliation_alerts.length > 0 && (
+          <div className="mt-2.5 space-y-1.5">
+            {message.reconciliation_alerts.map((al, i) => (
+              <div
+                key={i}
+                className={`p-2.5 rounded-lg border text-[11px] font-sans ${
+                  al.severity === "critical"
+                    ? "bg-red-950/30 border-red-500/35 text-red-200"
+                    : al.severity === "warning"
+                      ? "bg-amber-950/30 border-amber-500/35 text-amber-200"
+                      : "bg-cyan-950/25 border-cyan-500/30 text-cyan-200"
+                }`}
+              >
+                <div className="font-semibold">{al.title}</div>
+                <div className="text-zinc-300 text-[10px] mt-0.5">{al.message}</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Startup & Founder Summary Card */}
+        {message.startup_summary && (
+          <div className="mt-3 p-3 rounded-xl bg-black/30 border border-emerald-500/25 space-y-2 text-xs font-mono tabular-nums">
+            <div className="flex items-center justify-between">
+              <span className="font-sans font-semibold text-emerald-300">
+                Startup Tax Shield ({message.startup_summary.entity_structure})
+              </span>
+              <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-[10px]">
+                80-IAC Saved: ₹{Math.round(message.startup_summary.tax_saved_80iac).toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">R&D Sec. 35(2AB)</div>
+                <div className="text-white font-semibold">₹{Math.round(message.startup_summary.rd_deduction_35_2ab).toLocaleString("en-IN")}</div>
+              </div>
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">Tech Dep + ITC</div>
+                <div className="text-emerald-400 font-semibold">
+                  ₹{Math.round(message.startup_summary.tech_depreciation_sec32 + message.startup_summary.gst_itc_credit).toLocaleString("en-IN")}
+                </div>
+              </div>
+              <div className="p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                <div className="text-[10px] text-zinc-400 font-sans">Founder Tax</div>
+                <div className="text-white font-semibold">₹{Math.round(message.startup_summary.founder_personal_tax).toLocaleString("en-IN")}</div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Recommended Proactive Follow-ups */}
         {message.recommended_followups && message.recommended_followups.length > 0 && (
           <div className="mt-3.5 pt-2.5 border-t border-white/[0.08]">

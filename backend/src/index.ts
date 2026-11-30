@@ -303,6 +303,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
             fy: b.fy || fy,
             userId: effective.user.id,
             sessionId: targetSessionId,
+            filingContext: b.filingContext,
+            startupContext: b.startupContext,
           }),
         })
       );
@@ -324,6 +326,8 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       fy: b.fy || fy,
       userId: effective.user.id,
       sessionId: targetSessionId,
+      filingContext: b.filingContext,
+      startupContext: b.startupContext,
     });
 
     // Deduct tokens and neurons from master test user
@@ -535,14 +539,14 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       domains: [
         {
           id: "tax_saving",
-          label: "Tax Saving & Gap Finder",
-          description: "Regime optimization, Chapter VI-A deductions, real-time deduction gap finder, and statutory rebate strategies.",
+          label: "AY 2026-27 New Regime & Filing",
+          description: "Updated New Tax Regime (₹12L 87A rebate), Marginal Relief, Capital Gains, and Form 16/AIS reconciliation.",
           templates: [
             {
-              id: "ts-regime-cmp",
-              title: "New vs Old Regime Break-Even Audit",
-              prompt: "Compare Old vs New Tax Regime (Sec. 115BAC) for ₹18,00,000 gross salary and calculate the exact break-even deductions needed.",
-              tags: ["115BAC", "80C", "80D"],
+              id: "ts-new-regime-12l",
+              title: "AY 2026-27 Zero-Tax & Marginal Relief",
+              prompt: "Calculate my AY 2026-27 New Tax Regime liability on ₹13,50,000 salary plus ₹1,56,284 STCG from stocks, including ₹75,000 standard deduction and marginal relief.",
+              tags: ["115BAC", "87A", "111A"],
             },
             {
               id: "ts-deduction-gap",

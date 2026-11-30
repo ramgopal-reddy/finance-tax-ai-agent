@@ -2,6 +2,7 @@
  * Deterministic tax engines for FY 2025-26 (AY 2026-27), India.
  * The LLM never performs bracket arithmetic: it only chooses a tool and arguments.
  */
+import type { FilingContext, FilingSummary, ReconciliationAlert, StartupContext, StartupSummary } from "../types";
 
 export const SUPPORTED_FY = "2025-26";
 
@@ -208,6 +209,276 @@ export function compareTaxRegimes(
       `Old regime total = ${inr(o.total_tax)}`,
       `${better === "new" ? "New" : "Old"} regime is cheaper by ${inr(savings)}`,
     ],
+  };
+}
+
+// ---------- Use Case 1 & 2: Capital Gains, Automated Filing (AY 2026-27), & Startup Engine ----------
+
+export function computeCapitalGains(stcgEquity = 0, ltcgEquity = 0, ltcgOther = 0) {
+  const stcg = Math.max(0, stcgEquity);
+  const ltcgEq = Math.max(0, ltcgEquity);
+  const ltcgOth = Math.max(0, ltcgOther);
+
+  const stcgTax = Math.round(stcg * 0.2); // Sec 111A: 20%
+  const ltcgEqExempt = Math.min(ltcgEq, 125000); // Sec 112A: ₹1.25L annual exemption
+  const ltcgEqTaxable = Math.max(0, ltcgEq - 125000);
+  const ltcgEqTax = Math.round(ltcgEqTaxable * 0.125); // Sec 112A: 12.5%
+  const ltcgOthTax = Math.round(ltcgOth * 0.125); // Sec 112: 12.5%
+
+  const totalTax = stcgTax + ltcgEqTax + ltcgOthTax;
+  const trace = [
+    `Capital Gains: STCG Equity (Sec 111A @ 20% on ${inr(stcg)}) = ${inr(stcgTax)}`,
+    `LTCG Equity (Sec 112A @ 12.5% above ${inr(125000)} exemption on ${inr(ltcgEqTaxable)}) = ${inr(ltcgEqTax)}`,
+    `LTCG Other Assets (Sec 112 @ 12.5% on ${inr(ltcgOth)}) = ${inr(ltcgOthTax)}`,
+    `Total Special-Rate Capital Gains Tax = ${inr(totalTax)} (Note: Sec. 87A rebate does not apply to special-rate gains)`,
+  ];
+
+  return {
+    stcg_equity: stcg,
+    ltcg_equity: ltcgEq,
+    ltcg_equity_exempt: ltcgEqExempt,
+    ltcg_other: ltcgOth,
+    stcg_tax: stcgTax,
+    ltcg_equity_tax: ltcgEqTax,
+    ltcg_other_tax: ltcgOthTax,
+    total_capital_gains_tax: totalTax,
+    math_trace: trace,
+  };
+}
+
+function computeNewRegimeSurcharge(taxableIncome: number, baseTax: number): number {
+  if (taxableIncome > 20000000) return Math.round(baseTax * 0.25); // Capped at 25% under New Regime
+  if (taxableIncome > 10000000) return Math.round(baseTax * 0.15);
+  if (taxableIncome > 5000000) return Math.round(baseTax * 0.1);
+  return 0;
+}
+
+export function computeAutomatedFiling(ctx: FilingContext): { summary: FilingSummary; alerts: ReconciliationAlert[] } {
+  const trace: string[] = [];
+  const alerts: ReconciliationAlert[] = [];
+
+  const isSalariedOrPensioner = ctx.employment_type === "Salaried" || ctx.employment_type === "Pensioner" || ctx.employment_type === undefined;
+  const customIncome = (ctx.custom_items || []).filter((i) => i.category === "income").reduce((s, i) => s + Math.max(0, i.amount), 0);
+  const customDeduction = (ctx.custom_items || []).filter((i) => i.category === "deduction").reduce((s, i) => s + Math.max(0, i.amount), 0);
+  const customCredit = (ctx.custom_items || []).filter((i) => i.category === "tax_credit").reduce((s, i) => s + Math.max(0, i.amount), 0);
+
+  const salary = Math.max(0, ctx.gross_salary_income || 0);
+  const pension = Math.max(0, ctx.pension_income || 0);
+  const savingsInt = Math.max(0, ctx.savings_interest || 0);
+  const fdRdInt = Math.max(0, ctx.fd_rd_interest || 0);
+  const dividends = Math.max(0, ctx.dividend_income || 0);
+  const otherSources = Math.max(0, ctx.other_sources_income || 0) + customIncome;
+  const stcg = Math.max(0, ctx.capital_gains_stcg || 0);
+  const ltcgEq = Math.max(0, ctx.capital_gains_ltcg || 0);
+  const ltcgOther = Math.max(0, ctx.capital_gains_ltcg_other || 0);
+
+  const normalIncome = salary + pension + savingsInt + fdRdInt + dividends + otherSources;
+  const totalCapitalGains = stcg + ltcgEq + ltcgOther;
+  const grossTotalIncome = normalIncome + totalCapitalGains;
+
+  // Allowed New Regime Deductions
+  const stdDed = (ctx.standard_deduction_applicable ?? isSalariedOrPensioner) && (salary > 0 || pension > 0) ? Math.min(NEW_STD_DEDUCTION, salary + pension) : 0;
+  const nps80ccd2 = Math.max(0, ctx.employer_nps_contribution || 0);
+  const agniveer80cch = Math.max(0, ctx.agniveer_corpus_contribution || 0);
+  const familyPensionDed = Math.min(25000, Math.max(0, ctx.family_pension_deduction || 0));
+  const totalAllowableDeductions = stdDed + nps80ccd2 + agniveer80cch + familyPensionDed + customDeduction;
+
+  const netNormalTaxable = round10(Math.max(0, normalIncome - totalAllowableDeductions));
+  const netTaxableIncome = round10(netNormalTaxable + totalCapitalGains);
+
+  trace.push(`Gross Total Income = ${inr(grossTotalIncome)} (Normal: ${inr(normalIncome)}, Capital Gains: ${inr(totalCapitalGains)})`);
+  trace.push(`Allowable New Regime Deductions = ${inr(totalAllowableDeductions)} (Std Ded: ${inr(stdDed)}, 80CCD(2): ${inr(nps80ccd2)}, 57(iia): ${inr(familyPensionDed)})`);
+  trace.push(`Net Taxable Income = ${inr(netTaxableIncome)} (Normal Slab Base: ${inr(netNormalTaxable)})`);
+
+  // Normal Slab Tax (AY 2026-27)
+  const { tax: slabTaxRaw, breakdown } = slabTax(netNormalTaxable, NEW_REGIME_SLABS);
+  const normalSlabTax = Math.round(slabTaxRaw);
+  let rebate87A = 0;
+  let marginalRelief = 0;
+
+  if (ctx.residential_status !== "NRI" && netNormalTaxable <= NEW_REBATE_LIMIT) {
+    rebate87A = Math.min(normalSlabTax, NEW_REBATE_MAX);
+    trace.push(`Sec. 87A Rebate (AY 2026-27 <= ₹12L) = ${inr(rebate87A)}`);
+  } else if (ctx.residential_status !== "NRI" && netNormalTaxable > NEW_REBATE_LIMIT) {
+    const excess = netNormalTaxable - NEW_REBATE_LIMIT;
+    if (normalSlabTax > excess) {
+      marginalRelief = normalSlabTax - excess;
+      trace.push(`Marginal Relief above ₹12L = ${inr(marginalRelief)}`);
+    }
+  }
+
+  const normalTaxAfterRebate = Math.max(0, normalSlabTax - rebate87A - marginalRelief);
+  const cg = computeCapitalGains(stcg, ltcgEq, ltcgOther);
+  if (totalCapitalGains > 0) trace.push(...cg.math_trace);
+
+  const taxBeforeSurcharge = normalTaxAfterRebate + cg.total_capital_gains_tax;
+  const surcharge = computeNewRegimeSurcharge(netTaxableIncome, taxBeforeSurcharge);
+  const cess = Math.round((taxBeforeSurcharge + surcharge) * CESS_RATE);
+  const grossTaxLiability = taxBeforeSurcharge + surcharge + cess;
+
+  const tdsSalary = Math.max(0, ctx.tds_salary || 0);
+  const tdsNonSalary = Math.max(0, ctx.tds_non_salary || 0);
+  const tcs = Math.max(0, ctx.tcs_collected || 0);
+  const advTax = Math.max(0, ctx.advance_tax_paid || 0);
+  const totalTaxCredits = tdsSalary + tdsNonSalary + tcs + advTax + customCredit;
+  const netPayableOrRefund = grossTaxLiability - totalTaxCredits;
+
+  trace.push(`Gross Tax Liability = ${inr(taxBeforeSurcharge)} + Surcharge ${inr(surcharge)} + 4% Cess ${inr(cess)} = ${inr(grossTaxLiability)}`);
+  trace.push(`Total Tax Credits = ${inr(totalTaxCredits)} | ${netPayableOrRefund >= 0 ? "Net Tax Payable" : "Refund Due"} = ${inr(Math.abs(netPayableOrRefund))}`);
+
+  // Reconciliation & Discrepancy Alerts
+  if (ctx.ais_reported_salary !== undefined && Math.abs(ctx.ais_reported_salary - salary) > 1000) {
+    const delta = ctx.ais_reported_salary - salary;
+    alerts.push({
+      severity: "warning",
+      category: "AIS_VS_FORM16",
+      title: "Form 16 vs AIS Salary Mismatch",
+      message: `AIS reports ${inr(ctx.ais_reported_salary)} vs Form 16/entered ${inr(salary)} (delta ${inr(delta)}). Reconcile before filing to avoid Sec. 143(1) notice.`,
+      delta_amount: delta,
+    });
+  }
+  if (ctx.ais_reported_tds !== undefined && ctx.ais_reported_tds < tdsSalary + tdsNonSalary) {
+    const diff = tdsSalary + tdsNonSalary - ctx.ais_reported_tds;
+    alerts.push({
+      severity: "critical",
+      category: "MISSING_TDS",
+      title: "Missing TDS Credit in Form 26AS / AIS",
+      message: `Claimed TDS (${inr(tdsSalary + tdsNonSalary)}) exceeds 26AS/AIS reflected TDS (${inr(ctx.ais_reported_tds)}) by ${inr(diff)}. Ask deductor to revise TDS return.`,
+      delta_amount: diff,
+    });
+  }
+  for (const sft of ctx.high_value_sft_flags || []) {
+    alerts.push({
+      severity: "info",
+      category: "SFT_REPORTING",
+      title: `High-Value SFT Alert (${sft.type.replace(/_/g, " ").toUpperCase()})`,
+      message: `Reported ${inr(sft.amount)} transaction${sft.description ? ` (${sft.description})` : ""}. Ensure source of funds aligns with declared income.`,
+      delta_amount: sft.amount,
+    });
+  }
+  if (ctx.aadhaar_linked_status === false) {
+    alerts.push({
+      severity: "critical",
+      category: "COMPLIANCE",
+      title: "PAN-Aadhaar Linkage Required",
+      message: "Unlinked PAN becomes inoperative under Sec. 139AA, blocking refunds and triggering higher TDS.",
+    });
+  }
+  if (netPayableOrRefund > 10000 && advTax === 0) {
+    alerts.push({
+      severity: "warning",
+      category: "COMPLIANCE",
+      title: "Potential Sec. 234B / 234C Advance Tax Interest",
+      message: `Net tax liability exceeds ₹10,000 (${inr(netPayableOrRefund)}) with ₹0 advance tax recorded.`,
+    });
+  }
+
+  let recommendedItr: FilingSummary["recommended_itr_form"] = "ITR-1 (Sahaj)";
+  if (ctx.employment_type === "Freelancer-Consultant" || ctx.employment_type === "Business") {
+    recommendedItr = totalCapitalGains > 0 || grossTotalIncome > 5000000 ? "ITR-2" : "ITR-4 (Sugam)";
+  } else if (totalCapitalGains > 0 || grossTotalIncome > 5000000 || ctx.residential_status === "NRI" || ctx.residential_status === "RNOR") {
+    recommendedItr = "ITR-2";
+  }
+
+  const checklist: string[] = [
+    `Verify PAN-Aadhaar linkage and pre-validate refund bank account on e-Filing portal.`,
+    `Cross-check Form 16 Part A/B against AIS and Form 26AS (${alerts.length} discrepancy alert(s) detected).`,
+    netPayableOrRefund > 0
+      ? `Pay Self-Assessment Tax of ${inr(netPayableOrRefund)} via Challan 280 (Minor Head 300) before filing.`
+      : `Confirm pre-validated bank account for refund of ${inr(Math.abs(netPayableOrRefund))}.`,
+    `Prepare and submit ${recommendedItr} for AY ${ctx.assessment_year || "2026-27"} under New Tax Regime (default).`,
+    `Complete e-Verification within 30 days of filing via Aadhaar OTP or NetBanking EVC.`,
+  ];
+
+  return {
+    summary: {
+      assessment_year: ctx.assessment_year || "2026-27",
+      gross_total_income: grossTotalIncome,
+      total_allowable_deductions: totalAllowableDeductions,
+      net_taxable_income: netTaxableIncome,
+      slab_wise_tax_breakdown: breakdown,
+      normal_slab_tax: normalTaxAfterRebate,
+      capital_gains_tax: cg.total_capital_gains_tax,
+      section_87a_rebate_applied: rebate87A,
+      marginal_relief_applied: marginalRelief,
+      surcharge_and_cess: surcharge + cess,
+      gross_tax_liability: grossTaxLiability,
+      total_tax_credits: totalTaxCredits,
+      net_tax_payable_or_refund: netPayableOrRefund,
+      effective_tax_rate: grossTotalIncome > 0 ? Math.round((grossTaxLiability / grossTotalIncome) * 10000) / 100 : 0,
+      recommended_itr_form: recommendedItr,
+      step_by_step_filing_checklist: checklist,
+      math_trace: trace,
+    },
+    alerts,
+  };
+}
+
+export function computeStartupTax(ctx: StartupContext): StartupSummary {
+  const structure = ctx.entity_structure || "PvtLtd";
+  const revenue = Math.max(0, ctx.annual_revenue || 0);
+  const netProfit = Math.max(0, ctx.net_profit || 0);
+  const rdSpend = Math.max(0, ctx.rd_expenditure || 0);
+  const techCapex = Math.max(0, ctx.tech_capex || 0);
+  const techGst = Math.max(0, ctx.tech_gst_paid || Math.round(techCapex * 0.18));
+  const founderSalary = Math.max(0, ctx.founder_salary || 0);
+  const esopPerquisite = Math.max(0, (ctx.esop_fmv || 0) - (ctx.esop_exercise_price || 0));
+
+  const rdDeduction = rdSpend;
+  const techDepreciation = Math.round(techCapex * 0.4);
+  const taxableCompanyProfit = Math.max(0, netProfit - rdDeduction - techDepreciation);
+
+  const corpRate = structure === "PvtLtd" ? 0.25168 : structure === "LLP" ? 0.312 : 0.3;
+  const taxWithout80iac = structure === "SoleProp"
+    ? calculateIncomeTaxNewRegime(taxableCompanyProfit, false).total_tax
+    : Math.round(taxableCompanyProfit * corpRate);
+  const taxWith80iac = ctx.dpiit_recognized && ctx.sec_80iac_approved && structure !== "SoleProp" ? 0 : taxWithout80iac;
+  const taxSaved80iac = taxWithout80iac - taxWith80iac;
+
+  const founderPersonal = founderSalary > 0 ? calculateIncomeTaxNewRegime(founderSalary, structure === "PvtLtd").total_tax : 0;
+  const esopDeferred = Boolean(ctx.dpiit_recognized && ctx.sec_80iac_approved);
+
+  const trace = [
+    `Startup Entity: ${structure} | Revenue: ${inr(revenue)} | Pre-Tax Profit: ${inr(netProfit)}`,
+    `Sec. 35(2AB) R&D Deduction: ${inr(rdDeduction)} | Sec. 32(1)(ii) 40% IT Depreciation: ${inr(techDepreciation)}`,
+    `GST Input Tax Credit (ITC) on Tech Capex: ${inr(techGst)}`,
+    `Taxable Profit after R&D & Depreciation: ${inr(taxableCompanyProfit)}`,
+    `Corporate Tax (without 80-IAC): ${inr(taxWithout80iac)} | With Sec. 80-IAC Holiday: ${inr(taxWith80iac)} (Saved: ${inr(taxSaved80iac)})`,
+    `Founder Salary (${inr(founderSalary)}) Personal Tax (AY 2026-27 New Regime): ${inr(founderPersonal)}`,
+  ];
+  if (esopPerquisite > 0) {
+    trace.push(`ESOP Perquisite Spread: ${inr(esopPerquisite)} (${esopDeferred ? "Eligible for 48-month TDS deferral under Sec. 192(1C)" : "Taxable at exercise"})`);
+  }
+
+  const recommendations: string[] = [];
+  if (!ctx.dpiit_recognized && structure !== "SoleProp") {
+    recommendations.push("Obtain DPIIT Startup Recognition to unlock Section 80-IAC 3-year 100% tax holiday and Section 192(1C) ESOP tax deferral.");
+  }
+  if (techCapex > 0) {
+    recommendations.push(`Claim ${inr(techGst)} as GST Input Tax Credit (ITC) and ${inr(techDepreciation)} as 40% WDV depreciation under Sec. 32(1)(ii).`);
+  }
+  if (rdSpend > 0) {
+    recommendations.push("Maintain Form 3CM / Form 3CL DSIR documentation to substantiate 100% R&D deduction under Sec. 35(2AB).");
+  }
+  if (founderSalary > 1275000) {
+    recommendations.push("Founder salary exceeds ₹12.75L zero-tax New Regime threshold; evaluate employer NPS 80CCD(2) (up to 14%) or retained startup equity.");
+  }
+
+  return {
+    entity_structure: structure,
+    annual_revenue: revenue,
+    net_profit: netProfit,
+    corporate_tax_without_80iac: taxWithout80iac,
+    corporate_tax_with_80iac: taxWith80iac,
+    tax_saved_80iac: taxSaved80iac,
+    rd_deduction_35_2ab: rdDeduction,
+    tech_depreciation_sec32: techDepreciation,
+    gst_itc_credit: techGst,
+    esop_perquisite_value: esopPerquisite,
+    esop_tax_deferred_192_1c: esopDeferred,
+    founder_personal_tax: founderPersonal,
+    recommendations,
+    math_trace: trace,
   };
 }
 
@@ -464,6 +735,39 @@ export const TOOL_SCHEMAS: ToolSchema[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "compute_capital_gains",
+    description: "Capital gains tax under Sec 111A (20% STCG equity), Sec 112A (12.5% LTCG equity above ₹1.25L), and Sec 112 (12.5% other LTCG).",
+    parameters: {
+      type: "object",
+      properties: {
+        stcg_equity: { type: "number", description: "Short-term capital gains on listed equity in INR" },
+        ltcg_equity: { type: "number", description: "Long-term capital gains on listed equity in INR" },
+        ltcg_other: { type: "number", description: "Long-term capital gains on real estate/gold/unlisted assets in INR" },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "compute_startup_tax",
+    description: "Startup & Founder tax simulator: Sec 115BAA (22%), Sec 80-IAC 3-year holiday, Sec 35(2AB) R&D, Sec 32 40% tech depreciation + GST ITC, ESOP Sec 192(1C) deferral.",
+    parameters: {
+      type: "object",
+      properties: {
+        entity_structure: { type: "string", description: "PvtLtd, LLP, or SoleProp" },
+        dpiit_recognized: { type: "boolean", description: "true if DPIIT recognized startup" },
+        sec_80iac_approved: { type: "boolean", description: "true if IMB 80-IAC approved" },
+        annual_revenue: { type: "number", description: "Annual startup revenue in INR" },
+        net_profit: { type: "number", description: "Pre-tax net profit in INR" },
+        rd_expenditure: { type: "number", description: "In-house R&D expenditure in INR" },
+        tech_capex: { type: "number", description: "Tech/IT equipment capital expenditure in INR" },
+        founder_salary: { type: "number", description: "Founder annual salary in INR" },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
 ];
 
 export type Args = Record<string, unknown>;
@@ -514,6 +818,21 @@ export function executeTool(name: string, rawArgs: Args): { ok: boolean; observa
         break;
       case "calculate_home_loan":
         result = calculateHomeLoan(a.principal, a.annual_interest_rate, a.tenure_years);
+        break;
+      case "compute_capital_gains":
+        result = computeCapitalGains(n("stcg_equity"), n("ltcg_equity"), n("ltcg_other"));
+        break;
+      case "compute_startup_tax":
+        result = computeStartupTax({
+          entity_structure: a.entity_structure || "PvtLtd",
+          dpiit_recognized: Boolean(a.dpiit_recognized),
+          sec_80iac_approved: Boolean(a.sec_80iac_approved),
+          annual_revenue: n("annual_revenue"),
+          net_profit: n("net_profit"),
+          rd_expenditure: n("rd_expenditure"),
+          tech_capex: n("tech_capex"),
+          founder_salary: n("founder_salary"),
+        });
         break;
       default:
         return { ok: false, error: `Unhandled tool "${name}"`, args: v.args };

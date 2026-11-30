@@ -1,5 +1,5 @@
-import { AgentStage, PromptDomainGroup, StatutorySection, TurnResult, UserProfile } from "@/types";
-import { calculateTaxComparison } from "@/utils/taxCalculator";
+import { AgentStage, FilingContext, PromptDomainGroup, StartupContext, StatutorySection, TurnResult, UserProfile } from "@/types";
+import { calculateNewRegimeLive } from "@/utils/taxCalculator";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
@@ -9,6 +9,8 @@ export interface StreamChatOptions {
   fy?: string;
   token?: string;
   userId?: string;
+  filingContext?: FilingContext;
+  startupContext?: StartupContext;
   onStage?: (stage: AgentStage, label: string) => void;
   onDone?: (result: TurnResult) => void;
   onError?: (err: Error) => void;
@@ -264,7 +266,14 @@ export class ApiService {
           ...this.getHeaders(token),
           Accept: "text/event-stream, application/json",
         },
-        body: JSON.stringify({ sessionId, message, fy: options.fy, userId: options.userId }),
+        body: JSON.stringify({
+          sessionId,
+          message,
+          fy: options.fy,
+          userId: options.userId,
+          filingContext: options.filingContext,
+          startupContext: options.startupContext,
+        }),
       });
 
       if (!response.ok) {
@@ -406,37 +415,26 @@ export class ApiService {
       else if (num > 1000) amount = num;
     }
 
-    const calc = calculateTaxComparison({
-      grossIncome: amount,
-      isSalaried: true,
-      deduction80C: 150000,
-      deduction80D: 25000,
-      deduction80CCD1B: 50000,
-      hraExempt: 120000,
-      homeLoanInterest80EEA: 0,
+    const calc = calculateNewRegimeLive({
+      gross_salary_income: amount,
+      employment_type: "Salaried",
+      standard_deduction_applicable: true,
     });
 
-    const diff = Math.abs(calc.newRegime.totalTax - calc.oldRegime.totalTax);
-    const winnerName = calc.recommendedRegime === "new" ? "New Concessional Regime (Sec. 115BAC)" : "Old Tax Regime (Itemized)";
-
-    const answer = `### Financial Strategy & Tax Optimization Breakdown
+    const answer = `### AY 2026-27 New Tax Regime Breakdown
 
 Based on your gross annual package of **₹${amount.toLocaleString("en-IN")}**:
 
-| Parameter | New Regime (Sec 115BAC) | Old Regime (Itemized Deductions) |
-| :--- | :---: | :---: |
-| **Gross Annual Income** | ₹${amount.toLocaleString("en-IN")} | ₹${amount.toLocaleString("en-IN")} |
-| **Standard Deduction** | ₹75,000 | ₹50,000 |
-| **Total Deductions (80C, 80D, NPS, HRA)** | ₹0 | ₹3,45,000 |
-| **Net Taxable Income** | ₹${calc.newRegime.taxableIncome.toLocaleString("en-IN")} | ₹${calc.oldRegime.taxableIncome.toLocaleString("en-IN")} |
-| **Base Income Tax** | ₹${calc.newRegime.baseTax.toLocaleString("en-IN")} | ₹${calc.oldRegime.baseTax.toLocaleString("en-IN")} |
-| **Section 87A Rebate** | ₹${calc.newRegime.rebate87A.toLocaleString("en-IN")} | ₹${calc.oldRegime.rebate87A.toLocaleString("en-IN")} |
-| **4% Health & Education Cess** | ₹${calc.newRegime.cess.toLocaleString("en-IN")} | ₹${calc.oldRegime.cess.toLocaleString("en-IN")} |
-| **Total Annual Tax Liability** | **₹${calc.newRegime.totalTax.toLocaleString("en-IN")}** | **₹${calc.oldRegime.totalTax.toLocaleString("en-IN")}** |
-
-> **Autonomous Recommendation**: The **${winnerName}** delivers superior capital efficiency, saving you **₹${diff.toLocaleString(
-      "en-IN"
-    )}** in net annual liability.
+| Parameter | Updated New Regime (AY 2026-27) |
+| :--- | :---: |
+| **Gross Annual Income** | ₹${calc.gross_total_income.toLocaleString("en-IN")} |
+| **Standard Deduction** | ₹${calc.total_allowable_deductions.toLocaleString("en-IN")} |
+| **Net Taxable Income** | ₹${calc.net_taxable_income.toLocaleString("en-IN")} |
+| **Section 87A Rebate (<= ₹12L)** | ₹${calc.section_87a_rebate_applied.toLocaleString("en-IN")} |
+| **Marginal Relief** | ₹${calc.marginal_relief_applied.toLocaleString("en-IN")} |
+| **Surcharge & 4% Cess** | ₹${calc.surcharge_and_cess.toLocaleString("en-IN")} |
+| **Gross Tax Liability** | **₹${calc.gross_tax_liability.toLocaleString("en-IN")}** |
+| **Recommended ITR Form** | **${calc.recommended_itr_form}** |
 
 You can inspect official legislative clauses directly by clicking [Sec. 115BAC] or [Sec. 87A].`;
 
@@ -473,17 +471,17 @@ You can inspect official legislative clauses directly by clicking [Sec. 115BAC] 
         toolCalls: [
           {
             step: 1,
-            thought: "Compute exact tax liability under Section 115BAC and Old Regime with itemized deductions.",
-            tool: "compare_tax_regimes",
-            args: { gross_income: amount, is_salaried: true, deductions_80c: 150000 },
+            thought: "Compute exact tax liability under AY 2026-27 Updated New Tax Regime (Sec. 115BAC).",
+            tool: "compute_automated_filing",
+            args: { gross_salary_income: amount },
             ok: true,
             observation: calc,
             math_trace: [
-              `Gross Income: ₹${amount.toLocaleString("en-IN")}`,
-              `New Regime Taxable: ₹${calc.newRegime.taxableIncome.toLocaleString("en-IN")}`,
-              `New Regime Total Tax: ₹${calc.newRegime.totalTax.toLocaleString("en-IN")}`,
-              `Old Regime Total Tax: ₹${calc.oldRegime.totalTax.toLocaleString("en-IN")}`,
-              `Net Delta: ₹${diff.toLocaleString("en-IN")} savings in favor of ${calc.recommendedRegime}`,
+              `Gross Income: ₹${calc.gross_total_income.toLocaleString("en-IN")}`,
+              `Net Taxable Income: ₹${calc.net_taxable_income.toLocaleString("en-IN")}`,
+              `87A Rebate + Marginal Relief: ₹${(calc.section_87a_rebate_applied + calc.marginal_relief_applied).toLocaleString("en-IN")}`,
+              `Gross Tax Liability: ₹${calc.gross_tax_liability.toLocaleString("en-IN")}`,
+              `Recommended ITR Form: ${calc.recommended_itr_form}`,
             ],
           },
         ],

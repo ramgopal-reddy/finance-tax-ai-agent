@@ -1,5 +1,5 @@
 import { Agent, type Connection, type WSMessage } from "agents";
-import type { AgentTrace, Env, ExtractedParams, FineTaxState, StageItem, TurnInput, TurnResult } from "../types";
+import type { AgentTrace, Env, ExtractedParams, FilingContext, FineTaxState, StageItem, StartupContext, TurnInput, TurnResult } from "../types";
 import { recordUserDailyUsage } from "../utils/auth";
 import { END, StateGraph, type Checkpoint } from "./graph";
 import { makeGatekeeper } from "./nodes/gatekeeper";
@@ -89,6 +89,8 @@ interface MemoryState {
   piiMasked: number;
   lastIntent: string | null;
   prior: ExtractedParams;
+  filingContext?: FilingContext;
+  startupContext?: StartupContext;
 }
 
 /** Explicit typed state graph. Nodes patch FineTaxState; edges decide what runs next. */
@@ -152,6 +154,8 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
       cacheHit: false,
       history,
       prior: input.stateless ? {} : this.state.prior,
+      filingContext: input.filingContext ?? (input.stateless ? undefined : this.state.filingContext),
+      startupContext: input.startupContext ?? (input.stateless ? undefined : this.state.startupContext),
       retrieved: [],
       toolCalls: [],
       needsRevision: false,
@@ -253,6 +257,8 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
         piiMasked: this.state.piiMasked + state.redactions.reduce((n, r) => n + r.count, 0),
         lastIntent: state.intent ?? this.state.lastIntent,
         prior: Object.keys(prior).length ? prior : this.state.prior,
+        filingContext: state.filingContext ?? this.state.filingContext,
+        startupContext: state.startupContext ?? this.state.startupContext,
       });
     }
     this.pruneCheckpoints();
@@ -268,6 +274,10 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
       detected_entity_tier: state.detectedEntityTier || "Salaried/Package Employee",
       recommended_followups: state.recommendedFollowups || [],
       sources_used: state.sourcesUsed || state.citations.map((c) => "Sec. " + c),
+      filing_summary: state.filingSummary,
+      reconciliation_alerts: state.reconciliationAlerts,
+      startup_summary: state.startupSummary,
+      pii_validation: state.piiValidation,
     };
   }
 

@@ -1,5 +1,5 @@
-import type { Env, ExtractedParams, FineTaxState, ToolCall } from "../../types";
-import { TOOL_SCHEMAS, executeTool, inr } from "../../tools/taxCalculator";
+import type { Env, ExtractedParams, FilingContext, FineTaxState, ToolCall } from "../../types";
+import { TOOL_SCHEMAS, computeAutomatedFiling, computeStartupTax, executeTool, inr } from "../../tools/taxCalculator";
 import { chat, parseJsonLoose } from "../../utils/llm";
 
 const MAX_STEPS = 3;
@@ -56,9 +56,17 @@ export function extractParams(text: string): ExtractedParams {
   const amts = findAmounts(text);
   const p: ExtractedParams = {};
   p.deductions_80c = takeLabeled(text, amts, /\b80\s?C\b(?!CD)/);
-  p.deductions_80d = takeLabeled(text, amts, /\b80\s?D\b/);
-  p.deductions_80ccd1b = takeLabeled(text, amts, /\b80\s?CCD\s?\(?1B\)?|\bNPS\b/);
+  p.deductions_80d = takeLabeled(text, amts, /\b(?:80\s?D|health(?:\s+insurance)?|medical)\b/);
+  p.deductions_80ccd1b = takeLabeled(text, amts, /\b80\s?CCD\s?\(?1B\)?\b/);
+  p.employer_nps_80ccd2 = takeLabeled(text, amts, /\b(?:80\s?CCD\s?\(?2\)?|employer\s+nps)\b/);
   p.hra_exempt = takeLabeled(text, amts, /\bHRA(?:\s+exempt(?:ion)?)?\b/);
+  p.stcg_equity = takeLabeled(text, amts, /\b(?:stcg|short[\s-]*term\s+capital\s+gains?)\b/);
+  p.ltcg_equity = takeLabeled(text, amts, /\b(?:ltcg|long[\s-]*term\s+capital\s+gains?)\b/);
+  p.savings_interest = takeLabeled(text, amts, /\b(?:savings?\s+(?:bank\s+)?interest)\b/);
+  p.fd_rd_interest = takeLabeled(text, amts, /\b(?:fd|rd|fixed\s+deposit)\s+interest\b/);
+  p.dividend_income = takeLabeled(text, amts, /\bdividends?\b/);
+  p.tds_paid = takeLabeled(text, amts, /\btds\b/);
+  p.advance_tax_paid = takeLabeled(text, amts, /\badvance\s+tax\b/);
 
   const ctx = /(salary|income|ctc|package|earn|turnover|gross|annual|make|paid|revenue|sales)/i;
   const rest = amts.filter((a) => !a.used && a.value >= 10000);
@@ -171,10 +179,75 @@ export function makeCalculator(env: Env) {
     let llmCalls = state.llmCalls;
     const notes: string[] = [];
 
+    // 1. Run deterministic Automated Filing (Use Case 1) if structured filingContext is active
+    let filingSummary = state.filingSummary;
+    let reconciliationAlerts = state.reconciliationAlerts;
+    const fc: FilingContext | undefined = state.filingContext;
+    if (fc && (fc.gross_salary_income || fc.pension_income || fc.other_sources_income || fc.capital_gains_stcg || fc.capital_gains_ltcg || (fc.custom_items && fc.custom_items.length > 0))) {
+      const filingOut = computeAutomatedFiling(fc);
+      filingSummary = filingOut.summary;
+      reconciliationAlerts = filingOut.alerts;
+      calls.push({
+        step: 1,
+        thought: "Computed deterministic AY 2026-27 New Tax Regime Filing & AIS Reconciliation from structured FilingContext.",
+        tool: "compute_automated_filing",
+        args: fc as unknown as Record<string, unknown>,
+        ok: true,
+        observation: filingOut.summary,
+        forced: true,
+        math_trace: filingOut.summary.math_trace,
+      });
+    }
+
+    // 2. Run deterministic Startup & Founder engine if structured startupContext is active
+    let startupSummary = state.startupSummary;
+    if (state.startupContext && (state.startupContext.annual_revenue || state.startupContext.net_profit || state.startupContext.rd_expenditure || state.startupContext.tech_capex || state.startupContext.founder_salary)) {
+      startupSummary = computeStartupTax(state.startupContext);
+      calls.push({
+        step: calls.length + 1,
+        thought: "Computed deterministic Startup & Founder tax optimization (80-IAC, 115BAA, Sec 35(2AB), Sec 32, ESOP 192(1C)).",
+        tool: "compute_startup_tax",
+        args: state.startupContext as unknown as Record<string, unknown>,
+        ok: true,
+        observation: startupSummary,
+        forced: true,
+        math_trace: startupSummary.math_trace,
+      });
+    }
+
+    // 3. Run Capital Gains tool if STCG/LTCG extracted from natural language
+    if (extracted.stcg_equity || extracted.ltcg_equity || extracted.ltcg_other) {
+      const cgRes = executeTool("compute_capital_gains", {
+        stcg_equity: extracted.stcg_equity ?? 0,
+        ltcg_equity: extracted.ltcg_equity ?? 0,
+        ltcg_other: extracted.ltcg_other ?? 0,
+      });
+      calls.push({
+        step: calls.length + 1,
+        thought: "Computed special-rate Capital Gains tax (Sec 111A / 112A / 112).",
+        tool: "compute_capital_gains",
+        args: cgRes.args,
+        ok: cgRes.ok,
+        observation: cgRes.observation,
+        error: cgRes.error,
+        forced: true,
+        math_trace: cgRes.math_trace,
+      });
+    }
+
     const needGross = extracted.gross_income === undefined && extracted.gst_turnover === undefined && extracted.loan_principal === undefined;
     if (needGross) {
-      notes.push("No income/turnover amount found in the question; asked the user for it.");
-      return { extracted, toolCalls: calls, auditNotes: [...state.auditNotes, ...notes] };
+      if (calls.length === 0) {
+        notes.push("No income/turnover amount found in the question; asked the user for it.");
+      }
+      return {
+        extracted,
+        toolCalls: calls,
+        filingSummary,
+        reconciliationAlerts,
+        startupSummary,
+        auditNotes: [...state.auditNotes, ...notes],
+      };
     }
 
     const toolList = TOOL_SCHEMAS.map((t) => `- ${t.name}(${Object.keys(t.parameters.properties).join(", ")}): ${t.description}`).join("\n");
@@ -268,7 +341,17 @@ ${toolList}`;
       /* ignore */
     }
 
-    return { extracted, toolCalls: calls, neurons, tokens, llmCalls, auditNotes: [...state.auditNotes, ...notes] };
+    return {
+      extracted,
+      toolCalls: calls,
+      filingSummary,
+      reconciliationAlerts,
+      startupSummary,
+      neurons,
+      tokens,
+      llmCalls,
+      auditNotes: [...state.auditNotes, ...notes],
+    };
   };
 }
 
@@ -277,6 +360,12 @@ export function summariseCalls(calls: ToolCall[]): string {
     .filter((c) => c.ok)
     .map((c) => {
       const o = c.observation as any;
+      if (c.tool === "compute_automated_filing")
+        return `compute_automated_filing: AY ${o.assessment_year}, gross ${inr(o.gross_total_income)}, deductions ${inr(o.total_allowable_deductions)}, net taxable ${inr(o.net_taxable_income)}, 87A rebate ${inr(o.section_87a_rebate_applied)}, marginal relief ${inr(o.marginal_relief_applied)}, gross tax ${inr(o.gross_tax_liability)}, credits ${inr(o.total_tax_credits)}, net payable/refund ${inr(o.net_tax_payable_or_refund)}, ITR form ${o.recommended_itr_form}.`;
+      if (c.tool === "compute_startup_tax")
+        return `compute_startup_tax: ${o.entity_structure}, revenue ${inr(o.annual_revenue)}, profit ${inr(o.net_profit)}, R&D 35(2AB) ${inr(o.rd_deduction_35_2ab)}, tech dep 32(1)(ii) ${inr(o.tech_depreciation_sec32)}, GST ITC ${inr(o.gst_itc_credit)}, tax without 80-IAC ${inr(o.corporate_tax_without_80iac)}, with 80-IAC ${inr(o.corporate_tax_with_80iac)}, founder personal tax ${inr(o.founder_personal_tax)}.`;
+      if (c.tool === "compute_capital_gains")
+        return `compute_capital_gains: STCG 111A tax ${inr(o.stcg_tax)}, LTCG 112A tax ${inr(o.ltcg_equity_tax)}, LTCG other tax ${inr(o.ltcg_other_tax)}, total CG tax ${inr(o.total_capital_gains_tax)}.`;
       if (c.tool === "calculate_home_loan")
         return `calculate_home_loan: principal ${inr(o.principal)}, tenure ${o.tenure_years} yrs, rate ${o.annual_interest_rate}%, monthly EMI ${inr(o.monthly_emi)}, total interest ${inr(o.total_interest)}, Section 24(b) deduction ${inr(o.tax_deduction_sec24b)}, Section 80C deduction ${inr(o.tax_deduction_sec80c)}.`;
       if (c.tool === "compare_tax_regimes")

@@ -10,9 +10,9 @@ const HAS_AMOUNT = /(₹|rs\.?|inr)\s*\d|\d[\d,]*\s*(lakh|lac|crore|cr\b|k\b|l\b
 export function classifyHeuristic(text: string): { intent: Intent; confidence: number } {
   const t = text.toLowerCase();
   const amount = HAS_AMOUNT.test(text);
-  if (/\b(compare|comparison|versus|vs\.?|which (regime|one|is better)|old or new|new or old|better regime|switch (to|regime))\b/.test(t) && (amount || /regime/.test(t)))
+  if (/\b(compare|comparison|versus|vs\.?|old vs new|old or new|new or old|better regime|switch (to|regime))\b/.test(t) && (amount || /regime/.test(t)))
     return { intent: "regime_comparison", confidence: amount ? 0.95 : 0.8 };
-  if (/\b(calculate|compute|work out|how much (income )?tax|my tax|tax (on|payable|liability)|gst liability|liability on|what would i pay|what will i pay)\b/.test(t) && amount)
+  if (/\b(calculate|compute|work out|how much (income )?tax|my tax|tax (on|payable|liability)|gst liability|liability on|what would i pay|what will i pay|file itr|itr form|filing summary|ais|form 16)\b/.test(t) && amount)
     return { intent: "tax_calculation", confidence: 0.92 };
   if (amount && /\b(tax|regime|gst|deduction|exemption)\b/.test(t) && !/^\s*(what|which|when|who|why|does|is|are|can|how)\b/.test(t))
     return { intent: "tax_calculation", confidence: 0.8 };
@@ -231,6 +231,8 @@ export function makeSupervisor(env: Env) {
           compensationTier,
           lastMessage: state.redactedMessage.slice(0, 500),
           recentFacts: extractedFacts,
+          filingContext: state.filingContext,
+          startupContext: state.startupContext,
           updatedAt: Date.now(),
         }),
         { expirationTtl: 1800 } // 30 mins TTL

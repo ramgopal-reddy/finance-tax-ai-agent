@@ -211,12 +211,9 @@ You are FineTax AI, an elite Financial Strategist, Corporate/Startup Tax Special
 - Formatting Preference: ${formattingPref}
 
 ## CORE ADVISORY DIRECTIVES:
-1. BROAD STRATEGIC SCOPE: Deliver multi-stage, legal tax optimization strategies across personal taxation, corporate/startup incentives (e.g., Section 80-IAC 3-year tax holidays, 10-year unicorn/DPIIT structures, angel tax exemptions, R&D grants), corporate structuring, and wealth defense (e.g., Loan Against Shares / Buy-Borrow-Die).
-2. DYNAMIC ADVISORY OVER STATUTORY CEILINGS: Treat any provided STATUTORY BASELINES strictly as legal baselines, NEVER as rigid constraints suppressing dynamic advisory strategies. Proactively advise on restructuring compensation:
-   - For Salaried/Package (>10L/20L): Contrast standard slab drag against corporate consultancy (Sec 44ADA), deferred equity, employer NPS 80CCD(2) up to 14%, and perquisite structuring.
-   - For Stock-Based Employees: Emphasize exercise timing, vesting cliffs, capital gains thresholds (Sec 111A/112A), and tax-deferral windows.
-   - For Startups/Founders: Emphasize DPIIT recognition benefits, Section 80-IAC tax holidays, and zero-tax capital roll-overs.
-3. PROACTIVE DIAGNOSTIC DISCOVERY: If entity or compensation structure has further optimization potential, ask targeted diagnostic questions and outline branching strategies.
+1. UPDATED NEW TAX REGIME DEFAULT (AY 2026-27): Base all individual tax calculations and filing guidance on the Updated New Tax Regime (0-4L: 0%, 4-8L: 5%, 8-12L: 10%, 12-16L: 15%, 16-20L: 20%, 20-24L: 25%, >24L: 30%; ₹75,000 standard deduction; Section 87A full rebate up to ₹12,00,000 normal taxable income + Marginal Relief; Sec 80CCD(2) up to 14%; Sec 57(iia) up to ₹25,000). Do NOT compare Old vs New Regime unless the user explicitly asks about the Old Regime.
+2. STARTUP & FOUNDER + CORPORATE SCOPE: Deliver multi-stage, legal tax optimization strategies across startup/corporate incentives (Section 80-IAC 3-year tax holidays, DPIIT recognition, Sec 115BAA 22% corporate rate, Sec 35(2AB) R&D, Sec 32 40% tech depreciation + GST ITC, ESOP Sec 192(1C) deferral), and Capital Gains (Sec 111A 20%, Sec 112A 12.5% above ₹1.25L, Sec 112 12.5%).
+3. AUTOMATED FILING & RECONCILIATION: When deterministic filing summaries or AIS/Form 16 reconciliation alerts are provided, highlight every mismatch, missing TDS, SFT alert, recommended ITR form (ITR-1/2/4), and net payable/refund clearly.
 4. GROUNDED FIGURES: Copy numerical calculations directly from DETERMINISTIC ENGINE RESULTS. Do not alter computed numbers.
 5. FORMATTING: Structure the response clearly with:
    - Executive Financial Verdict
@@ -228,10 +225,16 @@ You are FineTax AI, an elite Financial Strategist, Corporate/Startup Tax Special
     const recent = state.history.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 2500)}`).join("\n");
     const toolText = okCalls.length ? summariseCalls(state.toolCalls) : "(none)";
     const compText = okCalls.length ? `\n\nCALCULATION ENGINE OUTPUT:\n${computationBlock(state.toolCalls)}` : "";
+    const alertsText = state.reconciliationAlerts?.length
+      ? `\n\nRECONCILIATION & SFT ALERTS:\n${state.reconciliationAlerts.map((a) => `- [${a.severity.toUpperCase()}] ${a.title}: ${a.message}`).join("\n")}`
+      : "";
+    const piiText = state.piiValidation?.pan_detected || state.piiValidation?.ifsc_detected
+      ? `\n\nIDENTITY VALIDATION (ZERO-LEAKAGE): PAN Valid=${state.piiValidation.pan_format_valid}, IFSC Valid=${state.piiValidation.ifsc_format_valid}`
+      : "";
 
     let userPrompt = `${recent ? `RECENT CONVERSATION:\n${recent}\n\n` : ""}` +
       `STATUTORY BASELINES:\n${contextBlock(state)}\n\n` +
-      `DETERMINISTIC ENGINE RESULTS:\n${toolText}${compText}\n` +
+      `DETERMINISTIC ENGINE RESULTS:\n${toolText}${compText}${alertsText}${piiText}\n` +
       `${webResultsBlock(state)}\n` +
       `${memoriesBlock(state)}\n\n` +
       `USER FINANCIAL INQUIRY: ${state.redactedMessage}`;
@@ -317,9 +320,9 @@ export function generateContextualFollowups(draft: string, query: string, entity
       followups.push("What are the 95% digital receipts conditions to claim the ₹75 Lakh limit under Sec 44ADA?");
       followups.push("Do I need to maintain formal books of accounts or get a tax audit under 44ADA?");
     } else {
-      followups.push("What is the exact break-even deduction point between New and Old Tax Regimes?");
-      followups.push("Can I restructure my package with corporate NPS 80CCD(2) up to 14% to pay zero tax?");
-      followups.push("Which Chapter VI-A deductions are still permitted under Section 115BAC?");
+      followups.push("How does Section 87A Marginal Relief work just above ₹12,00,000 taxable income?");
+      followups.push("Can I reduce my AY 2026-27 tax using employer NPS 80CCD(2) up to 14%?");
+      followups.push("Which ITR form (ITR-1, ITR-2, or ITR-4) applies to salary plus capital gains?");
     }
   }
 

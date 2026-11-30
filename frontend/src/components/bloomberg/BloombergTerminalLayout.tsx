@@ -1,13 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { ChatMessage as ChatMessageType, HoloTheme, AgentStage, TaxScenario } from "@/types";
+import { ChatMessage as ChatMessageType, CustomLineItem, FilingContext, HoloTheme, AgentStage, StartupContext } from "@/types";
 import { WebGLQuantumCloud } from "@/components/hologram/WebGLQuantumCloud";
 import { DynamicStageTicker } from "@/components/chat/DynamicStageTicker";
 import { ChatMessage } from "@/components/chat/ChatMessage";
 import { ChatInput } from "@/components/chat/ChatInput";
-import { calculateTaxComparison, formatINR } from "@/utils/taxCalculator";
+import { calculateNewRegimeLive, calculateStartupLive, formatINR } from "@/utils/taxCalculator";
 import {
   SlidersHorizontal,
-  TrendingDown,
   Sparkles,
   FileText,
   ArrowRight,
@@ -18,6 +17,9 @@ import {
   RotateCcw,
   PanelLeftClose,
   PanelRightClose,
+  Trash2,
+  Building2,
+  UserCheck,
 } from "lucide-react";
 
 interface BloombergTerminalLayoutProps {
@@ -32,6 +34,10 @@ interface BloombergTerminalLayoutProps {
   onOpenRecent: () => void;
   isPiiShieldActive: boolean;
   onTogglePiiShield: () => void;
+  filingContext?: FilingContext;
+  onChangeFilingContext?: (ctx: FilingContext) => void;
+  startupContext?: StartupContext;
+  onChangeStartupContext?: (ctx: StartupContext) => void;
 }
 
 export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = ({
@@ -46,9 +52,17 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
   onOpenRecent,
   isPiiShieldActive,
   onTogglePiiShield,
+  filingContext: propFilingCtx,
+  onChangeFilingContext,
+  startupContext: propStartupCtx,
+  onChangeStartupContext,
 }) => {
   const [showParams, setShowParams] = useState(true);
   const [showTelemetry, setShowTelemetry] = useState(true);
+  const [matrixMode, setMatrixMode] = useState<"individual" | "startup">("individual");
+  const [customLabel, setCustomLabel] = useState("");
+  const [customAmount, setCustomAmount] = useState("");
+  const [customCategory, setCustomCategory] = useState<CustomLineItem["category"]>("income");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,26 +71,85 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
     }
   }, [messages]);
 
-  const [scenario, setScenario] = useState<TaxScenario>({
-    grossIncome: 1500000,
-    isSalaried: true,
-    deduction80C: 150000,
-    deduction80D: 25000,
-    deduction80CCD1B: 50000,
-    hraExempt: 120000,
-    homeLoanInterest80EEA: 0,
+  const [localFiling, setLocalFiling] = useState<FilingContext>({
+    assessment_year: "2026-27",
+    residential_status: "Resident",
+    employment_type: "Salaried",
+    gross_salary_income: 1350000,
+    standard_deduction_applicable: true,
+    employer_nps_contribution: 0,
+    capital_gains_stcg: 0,
+    capital_gains_ltcg: 0,
+    tds_salary: 0,
+    advance_tax_paid: 0,
+    custom_items: [],
   });
 
-  const calculation = useMemo(() => calculateTaxComparison(scenario), [scenario]);
+  const [localStartup, setLocalStartup] = useState<StartupContext>({
+    entity_structure: "PvtLtd",
+    dpiit_recognized: true,
+    sec_80iac_approved: true,
+    annual_revenue: 8500000,
+    net_profit: 2400000,
+    rd_expenditure: 450000,
+    tech_capex: 600000,
+    founder_salary: 1200000,
+    custom_items: [],
+  });
+
+  const filing = propFilingCtx ?? localFiling;
+  const setFiling = (next: FilingContext) => {
+    if (onChangeFilingContext) onChangeFilingContext(next);
+    else setLocalFiling(next);
+  };
+
+  const startup = propStartupCtx ?? localStartup;
+  const setStartup = (next: StartupContext) => {
+    if (onChangeStartupContext) onChangeStartupContext(next);
+    else setLocalStartup(next);
+  };
+
+  const filingCalc = useMemo(() => calculateNewRegimeLive(filing), [filing]);
+  const startupCalc = useMemo(() => calculateStartupLive(startup), [startup]);
+
+  const parseNum = (v: string): number => {
+    const cleaned = v.replace(/[^0-9]/g, "");
+    return cleaned ? parseInt(cleaned, 10) : 0;
+  };
+
+  const handleAddCustomItem = () => {
+    const amt = parseNum(customAmount);
+    if (!customLabel.trim() || amt <= 0) return;
+    const item: CustomLineItem = {
+      id: "ci-" + Date.now(),
+      label: customLabel.trim(),
+      category: customCategory,
+      amount: amt,
+    };
+    setFiling({ ...filing, custom_items: [...(filing.custom_items || []), item] });
+    setCustomLabel("");
+    setCustomAmount("");
+  };
+
+  const handleRemoveCustomItem = (id: string) => {
+    setFiling({ ...filing, custom_items: (filing.custom_items || []).filter((i) => i.id !== id) });
+  };
 
   const handleTransmitScenario = () => {
-    const text = `Evaluate financial and tax strategy for gross package of ${formatINR(
-      scenario.grossIncome
-    )}, Section 80C of ${formatINR(scenario.deduction80C)}, Section 80D of ${formatINR(
-      scenario.deduction80D
-    )}, NPS (80CCD 1B) of ${formatINR(scenario.deduction80CCD1B)}, and HRA exemption of ${formatINR(
-      scenario.hraExempt
-    )}. Compare both regimes.`;
+    if (matrixMode === "startup") {
+      const text = `Analyze Startup & Founder tax strategy (${startup.entity_structure}, DPIIT=${startup.dpiit_recognized}, 80-IAC=${startup.sec_80iac_approved}) with Revenue ${formatINR(
+        startup.annual_revenue || 0
+      )}, Net Profit ${formatINR(startup.net_profit || 0)}, R&D ${formatINR(startup.rd_expenditure || 0)}, Tech Capex ${formatINR(
+        startup.tech_capex || 0
+      )}, and Founder Salary ${formatINR(startup.founder_salary || 0)}.`;
+      onSendMessage(text);
+      return;
+    }
+    const text = `Compute my AY 2026-27 New Tax Regime filing summary & ITR recommendation for Salary ${formatINR(
+      filing.gross_salary_income || 0
+    )}, STCG ${formatINR(filing.capital_gains_stcg || 0)}, LTCG ${formatINR(filing.capital_gains_ltcg || 0)}, Employer NPS 80CCD(2) ${formatINR(
+      filing.employer_nps_contribution || 0
+    )}, and TDS/Advance Tax ${formatINR((filing.tds_salary || 0) + (filing.advance_tax_paid || 0))}.`;
     onSendMessage(text);
   };
 
@@ -174,166 +247,265 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
           isThinking ? "opacity-15 scale-[0.97] blur-[2px] pointer-events-none" : "opacity-100 scale-100"
         }`}
       >
-        {/* LEFT WING: Sheer Floating Strategy Parameters */}
+        {/* LEFT WING: Dynamic Exact-Number Tax & Startup Matrix */}
         {showParams && (
-          <aside className="hidden lg:flex w-80 xl:w-[330px] shrink-0 flex-col rounded-2xl glass-card-sheer overflow-hidden">
-            <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
+          <aside className="hidden lg:flex w-80 xl:w-[340px] shrink-0 flex-col rounded-2xl glass-card-sheer overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--color-primary)]" />
                 <h3 className="font-sans text-[11px] uppercase tracking-wider font-semibold text-zinc-200">
-                  Strategy Matrix
+                  {matrixMode === "individual" ? "AY 2026-27 Filing" : "Startup & Founder"}
                 </h3>
               </div>
-              <span className="font-mono text-[10px] text-zinc-400 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08]">
-                Live Calc
-              </span>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 space-y-3 font-mono text-xs tabular-nums no-scrollbar">
-              <div>
-                <div className="flex justify-between text-zinc-300 mb-1">
-                  <span className="font-sans text-[11px] text-zinc-400">Gross Income</span>
-                  <span className="font-semibold text-white">{formatINR(scenario.grossIncome)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={300000}
-                  max={5000000}
-                  step={50000}
-                  value={scenario.grossIncome}
-                  onChange={(e) => setScenario({ ...scenario, grossIncome: Number(e.target.value) })}
-                  className="w-full accent-[var(--color-primary)] bg-white/10 h-1 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[9px] text-zinc-500 mt-0.5 font-sans">
-                  <span>₹3L</span>
-                  <span>₹25L</span>
-                  <span>₹50L</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between py-1.5 border-y border-white/[0.06]">
-                <span className="font-sans text-[11px] text-zinc-400">Salaried</span>
-                <label className="flex items-center gap-1.5 cursor-pointer font-sans text-[11px] text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={scenario.isSalaried}
-                    onChange={(e) => setScenario({ ...scenario, isSalaried: e.target.checked })}
-                    className="rounded accent-[var(--color-primary)]"
-                  />
-                  <span className="text-zinc-400">
-                    {scenario.isSalaried ? "Std. Deduction" : "None"}
-                  </span>
-                </label>
-              </div>
-
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-sans text-[11px] text-zinc-400">Sec. 80C (PPF / ELSS)</span>
-                  <span className="font-medium text-emerald-400">{formatINR(scenario.deduction80C)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={150000}
-                  step={10000}
-                  value={scenario.deduction80C}
-                  onChange={(e) => setScenario({ ...scenario, deduction80C: Number(e.target.value) })}
-                  className="w-full accent-emerald-400 bg-white/10 h-1 rounded-lg cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-sans text-[11px] text-zinc-400">Sec. 80D (Health)</span>
-                  <span className="font-medium text-emerald-400">{formatINR(scenario.deduction80D)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100000}
-                  step={5000}
-                  value={scenario.deduction80D}
-                  onChange={(e) => setScenario({ ...scenario, deduction80D: Number(e.target.value) })}
-                  className="w-full accent-emerald-400 bg-white/10 h-1 rounded-lg cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-sans text-[11px] text-zinc-400">NPS (80CCD 1B)</span>
-                  <span className="font-medium text-amber-400">{formatINR(scenario.deduction80CCD1B)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50000}
-                  step={5000}
-                  value={scenario.deduction80CCD1B}
-                  onChange={(e) =>
-                    setScenario({ ...scenario, deduction80CCD1B: Number(e.target.value) })
-                  }
-                  className="w-full accent-amber-400 bg-white/10 h-1 rounded-lg cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span className="font-sans text-[11px] text-zinc-400">HRA Exemption</span>
-                  <span className="font-medium text-emerald-400">{formatINR(scenario.hraExempt)}</span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={500000}
-                  step={20000}
-                  value={scenario.hraExempt}
-                  onChange={(e) => setScenario({ ...scenario, hraExempt: Number(e.target.value) })}
-                  className="w-full accent-emerald-400 bg-white/10 h-1 rounded-lg cursor-pointer"
-                />
+              <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-lg border border-white/[0.08]">
+                <button
+                  onClick={() => setMatrixMode("individual")}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-sans flex items-center gap-1 transition-all ${
+                    matrixMode === "individual" ? "bg-[var(--color-primary)]/25 text-white font-medium" : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                  title="Individual New Tax Regime (AY 2026-27)"
+                >
+                  <UserCheck className="w-3 h-3" />
+                  <span>Filing</span>
+                </button>
+                <button
+                  onClick={() => setMatrixMode("startup")}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-sans flex items-center gap-1 transition-all ${
+                    matrixMode === "startup" ? "bg-[var(--color-primary)]/25 text-white font-medium" : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                  title="Startup & Founder Mode (80-IAC / 115BAA / ESOP)"
+                >
+                  <Building2 className="w-3 h-3" />
+                  <span>Startup</span>
+                </button>
               </div>
             </div>
 
-            {/* Regime Comparison Diff Footer */}
-            <div className="p-3.5 border-t border-white/[0.08] bg-black/25 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-sans">
-                <span className="text-zinc-400">Optimal Path</span>
-                <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                  <TrendingDown className="w-3 h-3" />
-                  {calculation.recommendedRegime === "new" ? "New Regime" : "Old Regime"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
-                <div
-                  className={`p-2 rounded-xl border transition-all ${
-                    calculation.recommendedRegime === "new"
-                      ? "bg-emerald-500/[0.1] border-emerald-500/35"
-                      : "bg-white/[0.03] border-white/[0.07]"
-                  }`}
-                >
-                  <div className="text-[10px] text-zinc-400 font-sans">New (115BAC)</div>
-                  <div className="text-xs font-semibold text-white mt-0.5">
-                    {formatINR(calculation.newRegime.totalTax)}
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 font-mono text-xs tabular-nums no-scrollbar">
+              {matrixMode === "individual" ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-sans text-[10px] text-zinc-400 mb-1">Employment</label>
+                      <select
+                        value={filing.employment_type || "Salaried"}
+                        onChange={(e) => setFiling({ ...filing, employment_type: e.target.value as FilingContext["employment_type"] })}
+                        className="w-full bg-black/40 border border-white/[0.1] rounded-lg px-2 py-1.5 text-[11px] font-sans text-zinc-100 focus:outline-none focus:border-[var(--color-primary)]"
+                      >
+                        <option value="Salaried">Salaried</option>
+                        <option value="Pensioner">Pensioner</option>
+                        <option value="Freelancer-Consultant">Freelancer</option>
+                        <option value="Business">Business</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-sans text-[10px] text-zinc-400 mb-1">Status</label>
+                      <select
+                        value={filing.residential_status || "Resident"}
+                        onChange={(e) => setFiling({ ...filing, residential_status: e.target.value as FilingContext["residential_status"] })}
+                        className="w-full bg-black/40 border border-white/[0.1] rounded-lg px-2 py-1.5 text-[11px] font-sans text-zinc-100 focus:outline-none focus:border-[var(--color-primary)]"
+                      >
+                        <option value="Resident">Resident</option>
+                        <option value="RNOR">RNOR</option>
+                        <option value="NRI">NRI</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
-                <div
-                  className={`p-2 rounded-xl border transition-all ${
-                    calculation.recommendedRegime === "old"
-                      ? "bg-emerald-500/[0.1] border-emerald-500/35"
-                      : "bg-white/[0.03] border-white/[0.07]"
-                  }`}
-                >
-                  <div className="text-[10px] text-zinc-400 font-sans">Old Regime</div>
-                  <div className="text-xs font-semibold text-white mt-0.5">
-                    {formatINR(calculation.oldRegime.totalTax)}
-                  </div>
-                </div>
-              </div>
 
-              <div className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-between text-[11px] font-mono tabular-nums">
-                <span className="text-zinc-400 font-sans">Net Saved:</span>
-                <span className="font-semibold text-emerald-400">+{formatINR(calculation.savings)}</span>
-              </div>
+                  {[
+                    { key: "gross_salary_income", label: "Gross Salary / Receipts (₹)" },
+                    { key: "capital_gains_stcg", label: "STCG Equity Sec. 111A (₹)" },
+                    { key: "capital_gains_ltcg", label: "LTCG Equity Sec. 112A (₹)" },
+                    { key: "savings_interest", label: "Savings / FD Interest (₹)" },
+                    { key: "employer_nps_contribution", label: "Employer NPS 80CCD(2) (₹)" },
+                    { key: "tds_salary", label: "TDS + Advance Tax Paid (₹)" },
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <div className="flex justify-between text-[10px] mb-1">
+                        <span className="font-sans text-zinc-400">{field.label}</span>
+                        <span className="text-zinc-300">{formatINR((filing as any)[field.key] || 0)}</span>
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={(filing as any)[field.key] || ""}
+                        placeholder="e.g. 814500"
+                        onChange={(e) => setFiling({ ...filing, [field.key]: parseNum(e.target.value) })}
+                        className="w-full bg-black/40 border border-white/[0.1] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--color-primary)]"
+                      />
+                    </div>
+                  ))}
+
+                  {/* Dynamic Custom Line Items (Health, Medical, Misc Income, Credits) */}
+                  <div className="pt-2 border-t border-white/[0.07] space-y-2">
+                    <div className="font-sans text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">
+                      Custom Exact Items (e.g. 156284)
+                    </div>
+                    {(filing.custom_items || []).map((item) => (
+                      <div key={item.id} className="flex items-center justify-between gap-2 bg-white/[0.04] px-2 py-1 rounded-lg border border-white/[0.06]">
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-sans text-zinc-200 truncate">{item.label}</div>
+                          <div className="text-[9px] text-zinc-400 uppercase">{item.category}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] text-emerald-400">{formatINR(item.amount)}</span>
+                          <button onClick={() => handleRemoveCustomItem(item.id)} className="text-zinc-500 hover:text-red-400">
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={customLabel}
+                          placeholder="Label (e.g. Health / Bonus)"
+                          onChange={(e) => setCustomLabel(e.target.value)}
+                          className="flex-1 min-w-0 bg-black/40 border border-white/[0.1] rounded-lg px-2 py-1 text-[11px] font-sans text-white focus:outline-none"
+                        />
+                        <select
+                          value={customCategory}
+                          onChange={(e) => setCustomCategory(e.target.value as CustomLineItem["category"])}
+                          className="bg-black/40 border border-white/[0.1] rounded-lg px-1.5 py-1 text-[10px] font-sans text-zinc-200"
+                        >
+                          <option value="income">+Inc</option>
+                          <option value="deduction">-Ded</option>
+                          <option value="tax_credit">+TDS</option>
+                        </select>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={customAmount}
+                          placeholder="Exact ₹ (e.g. 156284)"
+                          onChange={(e) => setCustomAmount(e.target.value.replace(/[^0-9]/g, ""))}
+                          className="flex-1 min-w-0 bg-black/40 border border-white/[0.1] rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none"
+                        />
+                        <button
+                          onClick={handleAddCustomItem}
+                          className="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.1] text-[11px] font-sans text-zinc-200 flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-sans text-[10px] text-zinc-400 mb-1">Entity Structure</label>
+                      <select
+                        value={startup.entity_structure || "PvtLtd"}
+                        onChange={(e) => setStartup({ ...startup, entity_structure: e.target.value as StartupContext["entity_structure"] })}
+                        className="w-full bg-black/40 border border-white/[0.1] rounded-lg px-2 py-1.5 text-[11px] font-sans text-zinc-100 focus:outline-none"
+                      >
+                        <option value="PvtLtd">Pvt Ltd (115BAA)</option>
+                        <option value="LLP">LLP</option>
+                        <option value="SoleProp">Sole Prop</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-col justify-end gap-1 pb-1">
+                      <label className="flex items-center gap-1.5 cursor-pointer font-sans text-[10px] text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(startup.dpiit_recognized)}
+                          onChange={(e) => setStartup({ ...startup, dpiit_recognized: e.target.checked })}
+                          className="rounded accent-[var(--color-primary)]"
+                        />
+                        <span>DPIIT Recognized</span>
+                      </label>
+                      <label className="flex items-center gap-1.5 cursor-pointer font-sans text-[10px] text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(startup.sec_80iac_approved)}
+                          onChange={(e) => setStartup({ ...startup, sec_80iac_approved: e.target.checked })}
+                          className="rounded accent-emerald-400"
+                        />
+                        <span>Sec. 80-IAC Holiday</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {[
+                    { key: "annual_revenue", label: "Annual Revenue (₹)" },
+                    { key: "net_profit", label: "Pre-Tax Net Profit (₹)" },
+                    { key: "rd_expenditure", label: "R&D Spend Sec. 35(2AB) (₹)" },
+                    { key: "tech_capex", label: "Tech / IT Capex Sec. 32 (₹)" },
+                    { key: "founder_salary", label: "Founder Annual Salary (₹)" },
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <div className="flex justify-between text-[10px] mb-1">
+                        <span className="font-sans text-zinc-400">{field.label}</span>
+                        <span className="text-zinc-300">{formatINR((startup as any)[field.key] || 0)}</span>
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={(startup as any)[field.key] || ""}
+                        placeholder="e.g. 814500"
+                        onChange={(e) => setStartup({ ...startup, [field.key]: parseNum(e.target.value) })}
+                        className="w-full bg-black/40 border border-white/[0.1] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[var(--color-primary)]"
+                      />
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            {/* Live Summary Footer */}
+            <div className="p-3.5 border-t border-white/[0.08] bg-black/25 space-y-2">
+              {matrixMode === "individual" ? (
+                <>
+                  <div className="flex items-center justify-between text-[11px] font-sans">
+                    <span className="text-zinc-400">AY 2026-27 New Regime</span>
+                    <span className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-[10px]">
+                      {filingCalc.recommended_itr_form}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+                    <div className="p-2 rounded-xl border bg-white/[0.03] border-white/[0.07]">
+                      <div className="text-[10px] text-zinc-400 font-sans">Taxable Income</div>
+                      <div className="text-xs font-semibold text-white mt-0.5">{formatINR(filingCalc.net_taxable_income)}</div>
+                    </div>
+                    <div className="p-2 rounded-xl border bg-emerald-500/[0.08] border-emerald-500/30">
+                      <div className="text-[10px] text-zinc-400 font-sans">Gross Tax</div>
+                      <div className="text-xs font-semibold text-white mt-0.5">{formatINR(filingCalc.gross_tax_liability)}</div>
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-between text-[11px] font-mono tabular-nums">
+                    <span className="text-zinc-400 font-sans">
+                      {filingCalc.net_tax_payable_or_refund >= 0 ? "Net Payable:" : "Refund Due:"}
+                    </span>
+                    <span className={`font-semibold ${filingCalc.net_tax_payable_or_refund >= 0 ? "text-amber-400" : "text-emerald-400"}`}>
+                      {formatINR(Math.abs(filingCalc.net_tax_payable_or_refund))}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+                    <div className="p-2 rounded-xl border bg-white/[0.03] border-white/[0.07]">
+                      <div className="text-[10px] text-zinc-400 font-sans">Corp Tax (80-IAC)</div>
+                      <div className="text-xs font-semibold text-emerald-400 mt-0.5">{formatINR(startupCalc.corporate_tax_with_80iac)}</div>
+                    </div>
+                    <div className="p-2 rounded-xl border bg-white/[0.03] border-white/[0.07]">
+                      <div className="text-[10px] text-zinc-400 font-sans">80-IAC Saved</div>
+                      <div className="text-xs font-semibold text-white mt-0.5">{formatINR(startupCalc.tax_saved_80iac)}</div>
+                    </div>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.07] flex items-center justify-between text-[11px] font-mono tabular-nums">
+                    <span className="text-zinc-400 font-sans">GST ITC + 40% Dep:</span>
+                    <span className="font-semibold text-emerald-400">
+                      {formatINR(startupCalc.gst_itc_credit + startupCalc.tech_depreciation_sec32)}
+                    </span>
+                  </div>
+                </>
+              )}
 
               <button
                 onClick={handleTransmitScenario}
@@ -425,16 +597,21 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
                   <span>Live Audit Trail</span>
                 </div>
                 <div className="space-y-1 font-mono text-[10px] text-zinc-400 tabular-nums">
-                  <div className="text-emerald-400">[01] Gross: {formatINR(scenario.grossIncome)}</div>
-                  <div className="text-zinc-300">
-                    [02] Std Deduction: {scenario.isSalaried ? "Active" : "None"}
-                  </div>
-                  <div className="text-zinc-300">
-                    [03] Deductions: {formatINR(calculation.oldRegime.totalDeductions)}
-                  </div>
-                  <div className="text-emerald-400 font-medium">
-                    [04] Optimal: {calculation.recommendedRegime.toUpperCase()} REGIME
-                  </div>
+                  {matrixMode === "individual" ? (
+                    <>
+                      <div className="text-emerald-400">[01] Gross: {formatINR(filingCalc.gross_total_income)}</div>
+                      <div className="text-zinc-300">[02] Deductions: {formatINR(filingCalc.total_allowable_deductions)}</div>
+                      <div className="text-zinc-300">[03] 87A + Relief: {formatINR(filingCalc.section_87a_rebate_applied + filingCalc.marginal_relief_applied)}</div>
+                      <div className="text-emerald-400 font-medium">[04] ITR Form: {filingCalc.recommended_itr_form}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-emerald-400">[01] Revenue: {formatINR(startupCalc.annual_revenue)}</div>
+                      <div className="text-zinc-300">[02] R&D 35(2AB): {formatINR(startupCalc.rd_deduction_35_2ab)}</div>
+                      <div className="text-zinc-300">[03] Tech Dep + ITC: {formatINR(startupCalc.tech_depreciation_sec32 + startupCalc.gst_itc_credit)}</div>
+                      <div className="text-emerald-400 font-medium">[04] 80-IAC Saved: {formatINR(startupCalc.tax_saved_80iac)}</div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -445,12 +622,12 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
                   <span>Statutory Reference</span>
                 </div>
                 {[
-                  { id: "115BAC", name: "Section 115BAC", desc: "Default Concessional Regime" },
-                  { id: "87A", name: "Section 87A", desc: "Rebate up to ₹7L Taxable" },
-                  { id: "80C", name: "Section 80C", desc: "PPF / ELSS (Max ₹1.5L)" },
-                  { id: "80D", name: "Section 80D", desc: "Health Insurance Premium" },
-                  { id: "80CCD(1B)", name: "Section 80CCD(1B)", desc: "NPS Tier-1 (Max ₹50k)" },
-                  { id: "10(13A)", name: "Section 10(13A)", desc: "House Rent Allowance" },
+                  { id: "115BAC", name: "Section 115BAC", desc: "Updated New Regime (AY 2026-27)" },
+                  { id: "87A", name: "Section 87A", desc: "Rebate up to ₹12L + Relief" },
+                  { id: "80CCD(2)", name: "Section 80CCD(2)", desc: "Employer NPS (Up to 14%)" },
+                  { id: "80-IAC", name: "Section 80-IAC", desc: "Startup 3-Yr Tax Holiday" },
+                  { id: "35(2AB)", name: "Section 35(2AB)", desc: "In-House R&D 100% Deduction" },
+                  { id: "32", name: "Section 32", desc: "IT Equipment 40% Depreciation" },
                 ].map((statute) => (
                   <button
                     key={statute.id}

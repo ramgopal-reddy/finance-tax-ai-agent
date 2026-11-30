@@ -84,9 +84,23 @@ async function llamaGuard(env: Env, text: string): Promise<{ unsafe: boolean; ne
   return { unsafe, neurons: estimateNeurons(MODEL_GUARD, tokens, 10), tokens };
 }
 
+export function validatePiiTokens(raw: string) {
+  const panValid = /\b[A-Z]{5}[0-9]{4}[A-Z]\b/.test(raw);
+  const panHint = /\bpan\b/i.test(raw);
+  const ifscValid = /\b[A-Z]{4}0[A-Z0-9]{6}\b/.test(raw);
+  const ifscHint = /\bifsc\b/i.test(raw);
+  return {
+    pan_detected: panValid || panHint,
+    pan_format_valid: panValid,
+    ifsc_detected: ifscValid || ifscHint,
+    ifsc_format_valid: ifscValid,
+  };
+}
+
 /** Node 1: Privacy & Safety Gatekeeper (reflex layer, no LLM unless Llama Guard is enabled). */
 export function makeGatekeeper(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
+    const piiValidation = validatePiiTokens(state.userMessage);
     const { text, redactions } = redactPII(state.userMessage);
     // check threats on the ORIGINAL text so masking cannot hide an attack, but never forward it
     let threat = detectThreat(state.userMessage);
@@ -180,6 +194,7 @@ export function makeGatekeeper(env: Env) {
     return {
       redactedMessage: text,
       redactions,
+      piiValidation,
       blocked: false,
       isEllipticalFollowup: isElliptical,
       neurons,

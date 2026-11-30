@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { HoloTheme, WorkspaceLayout, ChatMessage as ChatMessageType, ChatSession, UserProfile, AgentStage, PromptDomainId } from "@/types";
+import { HoloTheme, WorkspaceLayout, ChatMessage as ChatMessageType, ChatSession, UserProfile, AgentStage, PromptDomainId, FilingContext, StartupContext } from "@/types";
 import { Navbar } from "@/components/layout/Navbar";
 import { HoloCockpitLayout } from "@/components/layout/HoloCockpitLayout";
 import { BloombergTerminalLayout } from "@/components/bloomberg/BloombergTerminalLayout";
@@ -66,6 +66,31 @@ export const App: React.FC = () => {
   const [isThinking, setIsThinking] = useState(false);
   const [activeStage, setActiveStage] = useState<AgentStage | undefined>(undefined);
   const [isPiiShieldActive, setIsPiiShieldActive] = useState(true);
+  const [filingContext, setFilingContext] = useState<FilingContext>({
+    assessment_year: "2026-27",
+    residential_status: "Resident",
+    age_bracket: "Below 60",
+    employment_type: "Salaried",
+    gross_salary_income: 1350000,
+    standard_deduction_applicable: true,
+    employer_nps_contribution: 0,
+    capital_gains_stcg: 0,
+    capital_gains_ltcg: 0,
+    tds_salary: 0,
+    advance_tax_paid: 0,
+    custom_items: [],
+  });
+  const [startupContext, setStartupContext] = useState<StartupContext>({
+    entity_structure: "PvtLtd",
+    dpiit_recognized: true,
+    sec_80iac_approved: true,
+    annual_revenue: 8500000,
+    net_profit: 2400000,
+    rd_expenditure: 450000,
+    tech_capex: 600000,
+    founder_salary: 1200000,
+    custom_items: [],
+  });
 
   // Modals & Drawers state
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
@@ -223,6 +248,8 @@ export const App: React.FC = () => {
       message: dispatchText,
       token: user.token,
       userId: user.id,
+      filingContext,
+      startupContext,
       onStage: (stage) => {
         setActiveStage(stage);
       },
@@ -236,6 +263,9 @@ export const App: React.FC = () => {
           detected_entity_tier: result.detected_entity_tier,
           recommended_followups: result.recommended_followups,
           sources_used: result.sources_used,
+          filing_summary: result.filing_summary,
+          reconciliation_alerts: result.reconciliation_alerts,
+          startup_summary: result.startup_summary,
           timestamp: Date.now(),
         };
         setMessages((prev) => [...prev, assistantMsg]);
@@ -411,6 +441,10 @@ export const App: React.FC = () => {
             onOpenRecent={() => setIsRecentModalOpen(true)}
             isPiiShieldActive={isPiiShieldActive}
             onTogglePiiShield={() => setIsPiiShieldActive(!isPiiShieldActive)}
+            filingContext={filingContext}
+            onChangeFilingContext={setFilingContext}
+            startupContext={startupContext}
+            onChangeStartupContext={setStartupContext}
           />
         )}
 
