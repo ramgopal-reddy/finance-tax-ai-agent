@@ -35,23 +35,24 @@ export const App: React.FC = () => {
     return saved ? JSON.parse(saved) : null;
   });
 
-  // Top-level View state: unauthenticated users start on Overview/Landing
+  // Top-level View state: '/' opens Home/Landing unless URL explicitly targets /chats/:id or /profile
   const [activeView, setActiveView] = useState<"landing" | "workspace" | "profile">(() => {
     const hasUser = Boolean(localStorage.getItem("finetax_user"));
     if (!hasUser) return "landing";
-    if (typeof window !== "undefined" && window.location.pathname === "/profile") return "profile";
-    return "workspace";
+    if (typeof window !== "undefined") {
+      if (window.location.pathname === "/profile") return "profile";
+      if (getSessionIdFromUrl()) return "workspace";
+    }
+    return "landing";
   });
 
-  // Session & Chat state (URL /chats/:id takes precedence over localStorage)
+  // Session & Chat state: only load an existing chat when URL is /chats/:id; '/' starts a fresh session
   const [sessionId, setSessionId] = useState<string>(() => {
     const urlId = getSessionIdFromUrl();
     if (urlId) {
       localStorage.setItem("finetax_session", urlId);
       return urlId;
     }
-    const saved = localStorage.getItem("finetax_session");
-    if (saved) return saved;
     const newId = "s-" + Math.random().toString(36).slice(2, 10);
     localStorage.setItem("finetax_session", newId);
     return newId;
@@ -115,7 +116,7 @@ export const App: React.FC = () => {
       } else if (window.location.pathname === "/profile" && localStorage.getItem("finetax_user")) {
         setActiveView("profile");
       } else {
-        setActiveView(localStorage.getItem("finetax_user") ? "workspace" : "landing");
+        setActiveView("landing");
       }
     };
     window.addEventListener("popstate", handlePopState);
@@ -184,13 +185,15 @@ export const App: React.FC = () => {
   }, [user, activeView]);
 
   // Send message
-  const handleSendMessage = async (text: string) => {
+  const handleSendMessage = async (text: string, overrideSessionId?: string) => {
     if (!text.trim() || isThinking) return;
 
     if (!user || !user.token) {
       setIsAuthModalOpen(true);
       return;
     }
+
+    const activeSid = overrideSessionId || sessionId;
 
     let dispatchText = text;
     let redactedDisplay: string | undefined = undefined;
@@ -216,7 +219,7 @@ export const App: React.FC = () => {
     setActiveStage("gatekeeper");
 
     await ApiService.streamChat({
-      sessionId,
+      sessionId: activeSid,
       message: dispatchText,
       token: user.token,
       userId: user.id,
@@ -317,6 +320,17 @@ export const App: React.FC = () => {
       const updated = { ...user, selectedDomain: domain };
       setUser(updated);
       localStorage.setItem("finetax_user", JSON.stringify(updated));
+    }
+    if (messages.length > 0) {
+      const newId = "s-" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("finetax_session", newId);
+      loadedSessionRef.current = newId;
+      setSessionId(newId);
+      setMessages([]);
+      window.history.pushState(null, "", `/chats/${newId}`);
+      setActiveView("workspace");
+      handleSendMessage(prompt, newId);
+      return;
     }
     setActiveView("workspace");
     handleSendMessage(prompt);
