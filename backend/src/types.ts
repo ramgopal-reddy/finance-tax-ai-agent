@@ -178,6 +178,7 @@ export interface TurnInput {
   sessionId?: string;
   userId?: string;
   onStage?: (stage: StageItem) => void;
+  onStageStart?: (stage: StageItem) => void;
 }
 
 export interface StageItem {
@@ -185,7 +186,7 @@ export interface StageItem {
   node: string;
   label: string;
   spinner: string;
-  durationMs: number;
+  durationMs?: number;
   verb?: string;
   glyph?: string;
   stepNumber?: string;
@@ -269,4 +270,5 @@ export interface AgentRpc {
   getHistory(limit?: number): Promise<unknown[]>;
   getMemory(): Promise<unknown>;
   resetMemory(): Promise<{ ok: boolean }>;
+  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
 }

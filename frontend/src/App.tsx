@@ -267,8 +267,10 @@ export const App: React.FC = () => {
     handleSendMessage(prompt);
   };
 
+  const allowTextCopy = import.meta.env.VITE_ALLOW_TEXT_COPY !== "false";
+
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#09090b] text-zinc-100 ambient-glow relative overflow-hidden select-none font-sans">
+    <div className={`flex flex-col h-screen w-screen bg-[#09090b] text-zinc-100 ambient-glow relative overflow-hidden font-sans ${allowTextCopy ? "select-text" : "select-none"}`}>
       {/* Top Navigation Bar */}
       <Navbar
         theme={theme}

@@ -1,5 +1,6 @@
 import { Agent, type Connection, type WSMessage } from "agents";
 import type { AgentTrace, Env, ExtractedParams, FineTaxState, StageItem, TurnInput, TurnResult } from "../types";
+import { recordUserDailyUsage } from "../utils/auth";
 import { END, StateGraph, type Checkpoint } from "./graph";
 import { makeGatekeeper } from "./nodes/gatekeeper";
 import { makeSupervisor } from "./nodes/supervisor";
@@ -169,6 +170,21 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
     const graph = buildFineTaxGraph(this.env);
     const { state } = await graph.invoke(initial, {
       enableSyncDelay: this.env.STAGE_SYNC_DELAY_ENABLED !== "false",
+      onNodeStart: (node, step) => {
+        const nodeKey = node.replace(/\(error\)/g, "");
+        const meta = STAGE_META[nodeKey] ?? { label: node, spinner: "Thinking…" };
+        const stageItem: StageItem = {
+          step,
+          node,
+          label: meta.label,
+          spinner: meta.spinner,
+          verb: meta.verb,
+          glyph: meta.glyph,
+          stepNumber: meta.stepNumber,
+          keywords: meta.keywords,
+        };
+        input.onStageStart?.(stageItem);
+      },
       onCheckpoint: (cp) => {
         const nodeKey = cp.node.replace(/\(error\)/g, "");
         const meta = STAGE_META[nodeKey] ?? { label: cp.node, spinner: "Thinking…" };
@@ -283,8 +299,77 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
   // ---------------------------------------------------------------- Agents SDK entry points
   async onRequest(request: Request): Promise<Response> {
     if (request.method === "POST") {
+      const url = new URL(request.url);
+      const isStream = url.pathname.endsWith("/stream") || request.headers.get("accept")?.includes("text/event-stream");
       const body = (await request.json().catch(() => ({}))) as TurnInput;
       if (!body.message) return Response.json({ error: "message is required" }, { status: 400 });
+
+      if (isStream) {
+        const { readable, writable } = new TransformStream();
+        const writer = writable.getWriter();
+        const encoder = new TextEncoder();
+
+        (async () => {
+          try {
+            await writer.write(
+              encoder.encode(
+                `event: stage\ndata: ${JSON.stringify({
+                  step: 0,
+                  node: "init",
+                  label: "Edge Session Verified",
+                  spinner: "Bootstrapping…",
+                  verb: "Bootstrapping",
+                  glyph: "⚡",
+                  stepNumber: "00 / 06",
+                })}\n\n`
+              )
+            );
+
+            const result = await this.runTurn({
+              ...body,
+              onStageStart: async (stageItem) => {
+                try {
+                  await writer.write(encoder.encode(`event: stage\ndata: ${JSON.stringify(stageItem)}\n\n`));
+                } catch {
+                  /* writer may be closed if client disconnected */
+                }
+              },
+              onStage: async (stageItem) => {
+                try {
+                  await writer.write(encoder.encode(`event: stage\ndata: ${JSON.stringify(stageItem)}\n\n`));
+                } catch {
+                  /* writer may be closed if client disconnected */
+                }
+              },
+            });
+
+            await writer.write(encoder.encode(`event: done\ndata: ${JSON.stringify(result)}\n\n`));
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            try {
+              await writer.write(encoder.encode(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`));
+            } catch {
+              /* ignore */
+            }
+          } finally {
+            try {
+              await writer.close();
+            } catch {
+              /* ignore */
+            }
+          }
+        })();
+
+        return new Response(readable, {
+          headers: {
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-cache, no-transform",
+            "connection": "keep-alive",
+            "x-accel-buffering": "no",
+          },
+        });
+      }
+
       return Response.json(await this.runTurn(body));
     }
     return Response.json(await this.getHistory());
@@ -340,6 +425,13 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
           latencyMs, trace.neurons, state.tokens, JSON.stringify(state.citations), state.redactedMessage.slice(0, 500), answer.slice(0, 300),
         )
         .run();
+      if (!stateless && state.userId) {
+        try {
+          await recordUserDailyUsage(this.env, state.userId, trace.neurons, state.tokens);
+        } catch {
+          /* ignore */
+        }
+      }
       if (!stateless && state.extracted && Object.keys(state.extracted).length) {
         const profile = { ...state.extracted, last_intent: state.intent };
         await this.env.DB.prepare(

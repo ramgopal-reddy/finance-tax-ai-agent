@@ -87,6 +87,37 @@ export interface CachedAnswer {
   faithfulness: number;
 }
 
+/** Extract atomic domain facts from query context */
+export function extractDomainFacts(text: string, entityType?: EntityType, tier?: CompensationTier): string[] {
+  const facts: string[] = [];
+  const t = text.toLowerCase();
+
+  if (entityType && tier) {
+    facts.push(`Entity confirmed as ${entityType} in ${tier} tier.`);
+  }
+
+  if (/\b(tech machine|computer|hardware|server|laptop|equipment|machinery|asset purchase)\b/.test(t)) {
+    facts.push("User is acquiring tech machinery/IT hardware and optimizing depreciation under Sec. 32 and GST ITC.");
+  }
+  if (/\b(r&d|research and development|scientific research|35\(2ab\)|35ad)\b/.test(t)) {
+    facts.push("User is exploring R&D tax incentives and weighted scientific research deductions under Sec. 35.");
+  }
+  if (/\b(startup|dpiit|80-iac|tax holiday|angel tax)\b/.test(t)) {
+    facts.push("User is operating or planning a startup seeking Section 80-IAC tax holiday and DPIIT benefits.");
+  }
+  if (/\b(esop|rsu|stock option|capital gains?|equity grant|vesting)\b/.test(t)) {
+    facts.push("User is managing stock options/ESOPs with potential Section 111A/112A capital gains impact.");
+  }
+  if (/\b(consulting|freelanc|contractor|44ada?)\b/.test(t)) {
+    facts.push("User is evaluating Section 44ADA presumptive taxation for professional/consulting receipts.");
+  }
+  if (/\b(nps|80ccd\(2\)|superannuation|corporate nps)\b/.test(t)) {
+    facts.push("User is optimizing employer NPS contributions under Section 80CCD(2).");
+  }
+
+  return facts;
+}
+
 /** Node 2: Supervisor / Planner (Stage 2: Profile & Entity Resolution + Stage 3: Dual-Tier Memory) */
 export function makeSupervisor(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
@@ -154,9 +185,14 @@ export function makeSupervisor(env: Env) {
     // ------------------------------------------------------------
     // STAGE 3: Dual-Tier Memory Extraction & Routing
     // ------------------------------------------------------------
-    // Check if new persistent entity facts should be recorded
-    if (detected.entityType || detected.tier) {
-      const factContent = `Entity confirmed as ${entityType} in ${compensationTier} tier.`;
+    // Extract domain & entity facts from current user turn
+    const extractedFacts = extractDomainFacts(
+      state.redactedMessage,
+      detected.entityType ? entityType : undefined,
+      detected.tier ? compensationTier : undefined
+    );
+
+    for (const factContent of extractedFacts) {
       if (!longTermMemories.includes(factContent)) {
         longTermMemories.push(factContent);
         try {
@@ -165,19 +201,24 @@ export function makeSupervisor(env: Env) {
           await env.DB.prepare(
             `INSERT INTO long_term_memories (id, user_id, fact_type, fact_content, embedding, created_at) VALUES (?, ?, ?, ?, ?, ?)`
           ).bind(memId, userId, "PERSISTENT_ENTITY_FACT", factContent, JSON.stringify(emb), Date.now()).run();
-
-          // Also upsert/update user_profiles_v2
-          await env.DB.prepare(
-            `INSERT INTO user_profiles_v2 (user_id, session_id, jurisdiction, entity_type, compensation_tier, response_style, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT(user_id) DO UPDATE SET
-               entity_type = excluded.entity_type,
-               compensation_tier = excluded.compensation_tier,
-               updated_at = excluded.updated_at`
-          ).bind(userId, sessionId, state.jurisdiction, entityType, compensationTier, JSON.stringify(responseStyle), Date.now()).run();
         } catch {
           /* ignore non-blocking persistence error */
         }
+      }
+    }
+
+    if (detected.entityType || detected.tier) {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO user_profiles_v2 (user_id, session_id, jurisdiction, entity_type, compensation_tier, response_style, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+             entity_type = excluded.entity_type,
+             compensation_tier = excluded.compensation_tier,
+             updated_at = excluded.updated_at`
+        ).bind(userId, sessionId, state.jurisdiction, entityType, compensationTier, JSON.stringify(responseStyle), Date.now()).run();
+      } catch {
+        /* ignore */
       }
     }
 
@@ -188,7 +229,8 @@ export function makeSupervisor(env: Env) {
         JSON.stringify({
           entityType,
           compensationTier,
-          lastMessage: state.redactedMessage.slice(0, 200),
+          lastMessage: state.redactedMessage.slice(0, 500),
+          recentFacts: extractedFacts,
           updatedAt: Date.now(),
         }),
         { expirationTtl: 1800 } // 30 mins TTL
@@ -202,14 +244,25 @@ export function makeSupervisor(env: Env) {
     // ------------------------------------------------------------
     let { intent, confidence } = classifyHeuristic(state.redactedMessage);
 
-    // Follow-up on a remembered scenario
-    const isFollowUp =
+    // Follow-up on a remembered scenario vs conceptual continuation
+    const isFollowUpScenario =
       !!state.prior?.gross_income &&
-      /\b(what if|suppose|instead|add|increase|invest|claim|explain)\b/i.test(state.redactedMessage) &&
+      /\b(what if|suppose|instead|add|increase|invest|claim)\b/i.test(state.redactedMessage) &&
       /\b(80c|80d|80ccd|nps|hra|regime|tax|slab|option)\b/i.test(state.redactedMessage);
-    if (isFollowUp || state.isEllipticalFollowup) {
-      intent = state.intent || "regime_comparison";
+
+    if (isFollowUpScenario) {
+      intent = HAS_AMOUNT.test(state.redactedMessage) ? "tax_calculation" : (state.intent || "regime_comparison");
       confidence = 0.85;
+    } else if (state.isEllipticalFollowup) {
+      // If user message contains explicit calculation figures or regime comparison requests
+      if (HAS_AMOUNT.test(state.redactedMessage) || /\b(calculate|compute|compare|which regime|switch)\b/i.test(state.redactedMessage)) {
+        intent = HAS_AMOUNT.test(state.redactedMessage) ? "tax_calculation" : (state.intent || "regime_comparison");
+        confidence = 0.85;
+      } else {
+        // Conceptual follow-up ("what is R&D Incentives mentioned above?", "explain Sec. 35", "clarify")
+        intent = "statutory_qa";
+        confidence = 0.9;
+      }
     }
 
     if (confidence < 0.6) {

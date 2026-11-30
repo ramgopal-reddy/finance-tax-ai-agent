@@ -190,12 +190,11 @@ export function makeSynthesizer(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
     const isCalc = state.intent === "tax_calculation" || state.intent === "regime_comparison";
     const okCalls = state.toolCalls.filter((c) => c.ok);
+    const failedCall = state.toolCalls.find((c) => !c.ok);
 
-    if (isCalc && !okCalls.length) {
-      const failed = state.toolCalls.find((c) => !c.ok);
-      const msg = failed
-        ? `I could not run the calculation because the inputs were not valid (${failed.error}). Please restate your annual compensation/income and any planned deductions.`
-        : "To provide an exact tax optimization and regime comparison, please state your **annual package/revenue** (e.g., ₹18,00,000) and whether you receive salary, ESOPs, or business profits.";
+    // If calculation tools were explicitly invoked and failed with an error, report the error
+    if (isCalc && failedCall) {
+      const msg = `I could not run the calculation because the inputs were not valid (${failedCall.error}). Please restate your annual compensation/income and any planned deductions.`;
       return { draft: msg, auditNotes: [...state.auditNotes, BYPASS] };
     }
 
@@ -226,7 +225,7 @@ You are FineTax AI, an elite Financial Strategist, Corporate/Startup Tax Special
    - Proactive Recommendations & Follow-Up Diagnostics
    - Standard Statutory Disclaimer`;
 
-    const recent = state.history.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 200)}`).join("\n");
+    const recent = state.history.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 2500)}`).join("\n");
     const toolText = okCalls.length ? summariseCalls(state.toolCalls) : "(none)";
     const compText = okCalls.length ? `\n\nCALCULATION ENGINE OUTPUT:\n${computationBlock(state.toolCalls)}` : "";
 

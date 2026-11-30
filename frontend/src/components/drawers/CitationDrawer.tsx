@@ -28,13 +28,38 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ sectionId, onClo
 
   if (!sectionId) return null;
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!data) return;
-    navigator.clipboard.writeText(
-      `Section ${data.section_id} - ${data.title}\nAct: ${data.act}\n\n${data.full_text}`
-    );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    const textToCopy = `Section ${data.section_id} - ${data.title}\nAct: ${data.act}\n\n${data.full_text}`;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(textToCopy);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = textToCopy;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = textToCopy;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
   };
 
   return (

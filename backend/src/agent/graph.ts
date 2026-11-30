@@ -34,6 +34,7 @@ export function getAdaptiveStageSyncDelay(nodeName: string): number {
 
 export interface InvokeHooks<S> {
   onCheckpoint?: (cp: Checkpoint<S>) => void | Promise<void>;
+  onNodeStart?: (node: string, step: number) => void | Promise<void>;
   enableSyncDelay?: boolean;
 }
 
@@ -93,6 +94,7 @@ export class StateGraph<S extends GraphState> {
           }
           const fn = nodes.get(current);
           if (!fn) throw new Error(`Unknown node "${current}"`);
+          await hooks.onNodeStart?.(current, steps + 1);
           const t0 = Date.now();
           try {
             const patch = await fn(state);

@@ -149,7 +149,7 @@ export async function ensureMasterTestUser(env: Env): Promise<UserRecord> {
     const now = Date.now();
     await env.DB.prepare(
       `INSERT INTO users (id, email, password_hash, salt, daily_neuron_quota, daily_token_quota, created_at)
-       VALUES (?, ?, ?, ?, 500.0, 25000, ?)
+       VALUES (?, ?, ?, ?, 8000.0, 200000, ?)
        ON CONFLICT(id) DO UPDATE SET email = excluded.email, password_hash = excluded.password_hash, salt = excluded.salt`
     )
       .bind(MASTER_TEST_USER_ID, email, hash, salt, now)
@@ -160,8 +160,8 @@ export async function ensureMasterTestUser(env: Env): Promise<UserRecord> {
       email,
       password_hash: hash,
       salt,
-      daily_neuron_quota: 500.0,
-      daily_token_quota: 25000,
+      daily_neuron_quota: 8000.0,
+      daily_token_quota: 200000,
       created_at: now,
     };
   }

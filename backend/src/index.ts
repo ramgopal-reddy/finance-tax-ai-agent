@@ -282,45 +282,30 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const stub = await agentStub(env, targetSessionId);
 
     if (isSse) {
-      const { readable, writable } = new TransformStream();
-      const writer = writable.getWriter();
-      const encoder = new TextEncoder();
-
-      (async () => {
-        try {
-          writer.write(encoder.encode(`event: stage\ndata: ${JSON.stringify({ step: 0, node: "init", label: "Edge Session Verified", spinner: "Bootstrapping…", verb: "Bootstrapping", glyph: "⚡", stepNumber: "00 / 06" })}\n\n`));
-
-          const result = await stub.runTurn({
+      const doRes = await stub.fetch(
+        new Request("https://agent/stream", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+          },
+          body: JSON.stringify({
             message: b.message,
             fy: b.fy || fy,
             userId: effective.user.id,
             sessionId: targetSessionId,
-          });
+          }),
+        })
+      );
 
-          if (result.trace.stages) {
-            for (const st of result.trace.stages) {
-              writer.write(encoder.encode(`event: stage\ndata: ${JSON.stringify(st)}\n\n`));
-            }
-          }
-
-          // Deduct tokens and neurons from master test user
-          await recordUserDailyUsage(env, masterTestUser.id, result.trace.neurons, result.trace.tokens);
-          const updatedUsage = await getUserDailyUsage(env, masterTestUser.id, masterTestUser.daily_neuron_quota, masterTestUser.daily_token_quota);
-
-          writer.write(encoder.encode(`event: done\ndata: ${JSON.stringify({ ...result, userUsage: updatedUsage })}\n\n`));
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          writer.write(encoder.encode(`event: error\ndata: ${JSON.stringify({ error: msg })}\n\n`));
-        } finally {
-          writer.close();
-        }
-      })();
-
-      return new Response(readable, {
+      return new Response(doRes.body, {
+        status: doRes.status,
         headers: {
           "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache",
+          "Cache-Control": "no-cache, no-transform",
           "Connection": "keep-alive",
+          "X-Accel-Buffering": "no",
+          ...getCorsHeaders(request.headers.get("Origin"), env),
         },
       });
     }
