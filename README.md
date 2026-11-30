@@ -1,7 +1,7 @@
 <div align="center">
 
 <!-- Animated Capsule Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:09090b,50:312e81,100:06b6d4&height=210&section=header&text=FineTax%20AI&fontSize=56&fontColor=ffffff&fontAlignY=38&desc=Serverless%20Multi-Agent%20Financial%20%26%20AY%202026-27%20Tax%20Intelligence&descAlignY=62&descSize=17&animation=fadeIn" width="100%" alt="FineTax AI Header" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:09090b,50:312e81,100:06b6d4&height=210&section=header&text=FineTax%20AI&fontSize=56&fontColor=ffffff&fontAlignY=38&desc=Serverless%20Multi-Agent%20Financial%20and%20AY%202026-27%20Tax%20Intelligence&descAlignY=62&descSize=17&animation=fadeIn" width="100%" alt="FineTax AI Header" />
 
 <!-- Animated Typing Tagline -->
 <a href="https://finance-tax-ai-agent.pages.dev/">
