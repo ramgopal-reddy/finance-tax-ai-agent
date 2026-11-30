@@ -258,7 +258,7 @@ export class ApiService {
     const { sessionId, message, token, onStage, onDone } = options;
 
     try {
-      const response = await fetch(`${API_BASE}/api/chat`, {
+      const response = await fetch(`${API_BASE}/api/chats/${encodeURIComponent(sessionId)}/stream`, {
         method: "POST",
         headers: {
           ...this.getHeaders(token),
@@ -529,7 +529,7 @@ You can inspect official legislative clauses directly by clicking [Sec. 115BAC] 
 
   static async getHistory(sessionId: string, token?: string): Promise<any> {
     try {
-      const res = await fetch(`${API_BASE}/api/history?session=${encodeURIComponent(sessionId)}`, {
+      const res = await fetch(`${API_BASE}/api/chats/${encodeURIComponent(sessionId)}`, {
         headers: this.getHeaders(token),
       });
       if (!res.ok) return { messages: [] };
@@ -541,10 +541,9 @@ You can inspect official legislative clauses directly by clicking [Sec. 115BAC] 
 
   static async resetSession(sessionId: string, token?: string): Promise<boolean> {
     try {
-      const res = await fetch(`${API_BASE}/api/reset`, {
-        method: "POST",
+      const res = await fetch(`${API_BASE}/api/chats/${encodeURIComponent(sessionId)}`, {
+        method: "DELETE",
         headers: this.getHeaders(token),
-        body: JSON.stringify({ sessionId }),
       });
       return res.ok;
     } catch {

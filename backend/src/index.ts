@@ -56,7 +56,7 @@ function getCorsHeaders(origin: string | null, env: Env): Record<string, string>
   if (!origin || !allowed) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Secret, x-secret",
     "Access-Control-Max-Age": "86400",
   };
@@ -257,7 +257,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   }
 
   // ------------------------------------------------------------ Protected Agent Endpoints
-  if ((path === "/api/chat" || path === "/api/chat/stream") && request.method === "POST") {
+  const chatPathMatch = path.match(/^\/api\/chats\/([A-Za-z0-9_-]{3,64})(\/stream)?$/);
+
+  if ((path === "/api/chat" || path === "/api/chat/stream" || chatPathMatch) && request.method === "POST") {
     const masterTestUser = await ensureMasterTestUser(env);
     const effective = await getEffectiveUser(request, env);
 
@@ -272,14 +274,20 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     }
 
     const b = await body<TurnInput & { sessionId?: string; userId?: string }>(request);
-    const targetSessionId = b.sessionId && SESSION_RE.test(b.sessionId) ? b.sessionId : effective.user.id;
+    const pathSessionId = chatPathMatch?.[1];
+    const targetSessionId =
+      pathSessionId && SESSION_RE.test(pathSessionId)
+        ? pathSessionId
+        : b.sessionId && SESSION_RE.test(b.sessionId)
+          ? b.sessionId
+          : effective.user.id;
     if (!b.message || typeof b.message !== "string" || !b.message.trim()) return json({ error: "message is required" }, 400);
     if (b.message.length > 1500) return json({ error: "message too long (max 1500 characters)" }, 413);
     if ((await neuronsToday(env)) >= DAILY_NEURON_SOFT_CAP) {
       return json({ error: "Daily Workers AI free-tier budget (10,000 Neurons) is almost used up. Try again after 00:00 UTC.", code: "neuron_budget" }, 429);
     }
 
-    const isSse = request.headers.get("accept")?.includes("text/event-stream") || path === "/api/chat/stream";
+    const isSse = request.headers.get("accept")?.includes("text/event-stream") || path === "/api/chat/stream" || Boolean(chatPathMatch?.[2]);
     const stub = await agentStub(env, targetSessionId);
 
     if (isSse) {
@@ -408,6 +416,18 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         last_updated: Date.now(),
       },
     });
+  }
+
+  if (chatPathMatch && !chatPathMatch[2] && request.method === "GET") {
+    const sid = chatPathMatch[1];
+    const stub = await agentStub(env, sid);
+    return json({ sessionId: sid, messages: await stub.getHistory(), memory: await stub.getMemory() });
+  }
+
+  if (chatPathMatch && !chatPathMatch[2] && request.method === "DELETE") {
+    const sid = chatPathMatch[1];
+    const stub = await agentStub(env, sid);
+    return json(await stub.resetMemory());
   }
 
   if (path === "/api/history" && request.method === "GET") {

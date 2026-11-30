@@ -12,6 +12,12 @@ import { RecentChatsModal } from "@/components/modals/RecentChatsModal";
 import { ApiService } from "@/services/api";
 import { SessionStore } from "@/services/sessionStore";
 
+const getSessionIdFromUrl = (): string | null => {
+  if (typeof window === "undefined") return null;
+  const match = window.location.pathname.match(/^\/chats\/([A-Za-z0-9_-]{3,64})\/?$/);
+  return match ? match[1] : null;
+};
+
 export const App: React.FC = () => {
   // Theme state
   const [theme, setTheme] = useState<HoloTheme>(() => {
@@ -31,22 +37,29 @@ export const App: React.FC = () => {
 
   // Top-level View state: unauthenticated users start on Overview/Landing
   const [activeView, setActiveView] = useState<"landing" | "workspace" | "profile">(() => {
-    return localStorage.getItem("finetax_user") ? "workspace" : "landing";
+    const hasUser = Boolean(localStorage.getItem("finetax_user"));
+    if (!hasUser) return "landing";
+    if (typeof window !== "undefined" && window.location.pathname === "/profile") return "profile";
+    return "workspace";
   });
 
-  // Session & Chat state
-  const [sessions, setSessions] = useState<ChatSession[]>(() => SessionStore.getSessions());
+  // Session & Chat state (URL /chats/:id takes precedence over localStorage)
   const [sessionId, setSessionId] = useState<string>(() => {
+    const urlId = getSessionIdFromUrl();
+    if (urlId) {
+      localStorage.setItem("finetax_session", urlId);
+      return urlId;
+    }
     const saved = localStorage.getItem("finetax_session");
     if (saved) return saved;
     const newId = "s-" + Math.random().toString(36).slice(2, 10);
     localStorage.setItem("finetax_session", newId);
     return newId;
   });
+  const [sessions, setSessions] = useState<ChatSession[]>(() => SessionStore.getSessions());
 
   const [messages, setMessages] = useState<ChatMessageType[]>(() => {
-    const initialId = localStorage.getItem("finetax_session");
-    return initialId ? SessionStore.getSession(initialId)?.messages || [] : [];
+    return SessionStore.getSession(sessionId)?.messages || [];
   });
   const loadedSessionRef = useRef<string>(sessionId);
   const [isThinking, setIsThinking] = useState(false);
@@ -70,6 +83,44 @@ export const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem("finetax_layout", layout);
   }, [layout]);
+
+  // Sync browser URL with active view & sessionId (/chats/:id)
+  useEffect(() => {
+    if (activeView === "workspace" && sessionId) {
+      const targetPath = `/chats/${sessionId}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, "", targetPath);
+      }
+    } else if (activeView === "profile") {
+      if (window.location.pathname !== "/profile") {
+        window.history.replaceState(null, "", "/profile");
+      }
+    } else if (activeView === "landing") {
+      if (window.location.pathname !== "/" && !getSessionIdFromUrl()) {
+        window.history.replaceState(null, "", "/");
+      }
+    }
+  }, [activeView, sessionId]);
+
+  // Support browser back/forward navigation across /chats/:id URLs
+  useEffect(() => {
+    const handlePopState = () => {
+      const urlId = getSessionIdFromUrl();
+      if (urlId) {
+        localStorage.setItem("finetax_session", urlId);
+        setSessionId(urlId);
+        if (localStorage.getItem("finetax_user")) {
+          setActiveView("workspace");
+        }
+      } else if (window.location.pathname === "/profile" && localStorage.getItem("finetax_user")) {
+        setActiveView("profile");
+      } else {
+        setActiveView(localStorage.getItem("finetax_user") ? "workspace" : "landing");
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Load session history from local store and sync with backend if online
   useEffect(() => {
@@ -227,11 +278,15 @@ export const App: React.FC = () => {
     loadedSessionRef.current = newId;
     setSessionId(newId);
     setMessages([]);
+    setActiveView("workspace");
+    window.history.pushState(null, "", `/chats/${newId}`);
   };
 
   const handleSelectSession = (targetId: string) => {
     localStorage.setItem("finetax_session", targetId);
     setSessionId(targetId);
+    setActiveView("workspace");
+    window.history.pushState(null, "", `/chats/${targetId}`);
   };
 
   const handleDeleteSession = (targetId: string) => {

@@ -15,20 +15,20 @@ export interface Checkpoint<S> {
   durationMs: number;
 }
 
-/** Adaptive synchronization delay: 2000ms for read-only stages, 3000ms-5000ms after KV/D1/Vectorize writes */
+/** Adaptive synchronization delay: 1000ms-1500ms between pipeline stages (1-2 seconds) */
 export function getAdaptiveStageSyncDelay(nodeName: string): number {
   const clean = nodeName.replace(/\(error\)/g, "");
   switch (clean) {
     case "synthesize":
-      return 2000; // Read-only model synthesis
+      return 1000; // Read-only model synthesis
     case "calculator":
-      return 2500; // Deterministic calculation and state cache
+      return 1200; // Deterministic calculation and state cache
     case "gatekeeper":
     case "supervisor":
     case "researcher":
     case "auditor":
     default:
-      return 3000; // Stages committing to KV, D1, or Vectorize
+      return 1500; // Stages committing to KV, D1, or Vectorize
   }
 }
 
