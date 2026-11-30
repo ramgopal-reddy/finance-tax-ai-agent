@@ -79,6 +79,108 @@ Under the Old Regime, the rebate applies if total income does not exceed ₹5,00
 3. 50% of basic salary (for metro cities: Delhi, Mumbai, Kolkata, Chennai) or 40% (for non-metro).
 Only available under the Old Tax Regime.`,
   },
+  "35(2AB)": {
+    act: "Income-tax Act, 1961",
+    chapter: "Chapter IV-D - Profits and Gains of Business or Profession",
+    section_id: "35(2AB)",
+    title: "Weighted Deduction on In-House Scientific Research and Development Expenditure",
+    effective_date: "01-04-2025 (FY 2025-26 / AY 2026-27)",
+    full_text: `Section 35(2AB) of the Income-tax Act, 1961 provides tax deductions for in-house scientific research and development expenditure:
+
+1. Eligible Entities:
+A company engaged in bio-technology or in any business of manufacture or production of any article or thing (excluding negative list in Eleventh Schedule).
+
+2. Eligible Expenditures:
+- 100% deduction on revenue expenditure incurred on scientific research directly related to the approved in-house R&D facility.
+- 100% deduction on capital expenditure (excluding land and building) incurred on scientific research.
+- Expenditures on research personnel, technical testing, high-performance computing, equipment prototyping, and dedicated research machinery qualify in full.
+
+3. Statutory Pre-Conditions & Approvals:
+- The in-house R&D facility must be approved by the Secretary, Department of Scientific and Industrial Research (DSIR), Government of India.
+- The company must enter into an agreement of cooperation with DSIR and submit Form 3CM.
+- An audited annual report in electronic format (Form 3CL) must be submitted to the Principal Director General of Income-tax (Systems) quantifying certified eligible expenditure.
+
+4. Restriction on Double Claims:
+Where a deduction is claimed and allowed under Section 35(2AB), no deduction shall be allowed in respect of such expenditure or depreciation under any other provision of the Income-tax Act for the same or any subsequent assessment year.`,
+  },
+  "32": {
+    act: "Income-tax Act, 1961",
+    chapter: "Chapter IV-D - Profits and Gains of Business or Profession",
+    section_id: "32",
+    title: "Depreciation on Tangible and Intangible Business Assets and IT Equipment",
+    effective_date: "01-04-2025 (FY 2025-26 / AY 2026-27)",
+    full_text: `Section 32 allows depreciation on capital assets owned wholly or partly by the assessee and used for business or profession:
+
+1. Block of Assets - WDV Basis:
+- Computers, Laptops, High-Performance Servers, and System Software: 40% per annum under Section 32(1)(ii).
+- General Plant and Machinery: 15% per annum.
+- Office Equipment & Electrical Installations: 10% per annum.
+- Intangible Assets (Know-how, patents, copyrights, trademarks, licenses): 25% per annum.
+
+2. 180-Day Rule for New Acquisitions (Section 32(1) Proviso):
+If an asset is acquired and put to use for less than 180 days during the financial year, depreciation is restricted to 50% of the prescribed rate (e.g. 20% on computers instead of 40%). The remaining 50% is allowed in the subsequent year.
+
+3. Additional Depreciation (Section 32(1)(iia)):
+Manufacturing entities and power generating units can claim an additional 20% depreciation on new plant and machinery installed during the financial year.
+
+4. GST Input Tax Credit (ITC) Interaction:
+Where GST is paid on capital asset purchases, if Input Tax Credit (ITC) is claimed under the CGST Act, no depreciation can be claimed on the GST component under Section 32.`,
+  },
+  "35AD": {
+    act: "Income-tax Act, 1961",
+    chapter: "Chapter IV-D - Profits and Gains of Business or Profession",
+    section_id: "35AD",
+    title: "Deduction in Respect of Capital Expenditure on Specified Businesses and Infrastructure",
+    effective_date: "01-04-2025 (FY 2025-26 / AY 2026-27)",
+    full_text: `Section 35AD provides an immediate 100% upfront write-off for capital expenditures incurred wholly and exclusively for specified business categories:
+
+1. Specified Businesses:
+- Setting up and operating semiconductor wafer fabrication or manufacturing facilities.
+- Setting up and operating data centers and advanced technology hosting infrastructure.
+- Setting up and operating cold chain facilities or warehousing for agricultural produce.
+- Building and operating cross-country natural gas, petroleum, or crude pipeline distribution networks.
+
+2. Eligible Expenditures:
+- 100% deduction allowed in the financial year in which capital expenditure is incurred.
+- Excludes expenditure incurred on the acquisition of any land, goodwill, or financial instruments.
+- Pre-commencement capital expenditure is allowed as a deduction in the year operations commence if capitalized on the date of commencement.`,
+  },
+  "80-IAC": {
+    act: "Income-tax Act, 1961",
+    chapter: "Chapter VI-A - Deductions in Respect of Certain Incomes",
+    section_id: "80-IAC",
+    title: "Special Provision in Respect of Specified Eligible Startups (100% Tax Holiday for 3 Years)",
+    effective_date: "01-04-2025 (FY 2025-26 / AY 2026-27)",
+    full_text: `Section 80-IAC provides a 100% deduction of profits and gains derived by an eligible startup from an eligible business for 3 consecutive assessment years:
+
+1. Eligibility Criteria:
+- Assessee is an incorporated company or limited liability partnership (LLP).
+- Total turnover does not exceed ₹100 Crores in any previous year.
+- Holds a certificate of eligible business from the Inter-Ministerial Board of Certification (IMB) under the Department for Promotion of Industry and Internal Trade (DPIIT).
+
+2. Deductions & Block Window:
+100% tax holiday on operating profits for any 3 consecutive assessment years out of a 10-year block starting from the year of incorporation.`,
+  },
+  "44ADA": {
+    act: "Income-tax Act, 1961",
+    chapter: "Chapter IV-D - Profits and Gains of Business or Profession",
+    section_id: "44ADA",
+    title: "Special Provision for Computing Profits and Gains of Profession on Presumptive Basis",
+    effective_date: "01-04-2025 (FY 2025-26 / AY 2026-27)",
+    full_text: `Section 44ADA provides a simplified presumptive taxation scheme for resident professionals:
+
+1. Eligible Professions:
+Legal, Medical, Engineering, Architectural, Accountancy, Technical Consultancy, Interior Decoration, and Authorized Information Technology consultants.
+
+2. Turnover Threshold & Presumptive Profit Rate:
+- Gross receipts up to ₹75,00,000 in the financial year (provided non-cash/digital receipts constitute 95% or more; otherwise ₹50,00,000 threshold).
+- A minimum of 50% of total gross receipts is deemed as taxable profits.
+- All business deductions under Sections 30 to 38 (including depreciation) are deemed to have been fully allowed.
+
+3. Maintenance of Books and Audit Relief:
+- Assessees opting for Section 44ADA are exempt from maintaining formal books of account under Section 44AA.
+- Exempt from mandatory tax audit under Section 44AB.`,
+  },
 };
 
 export interface BackendHealth {

@@ -143,7 +143,7 @@ export const DynamicStageTicker: React.FC<DynamicStageTickerProps> = ({
       {/* Top Row: Claude Action Verb Badge + Stage Number */}
       <div className="flex items-center gap-2 mb-2">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-[11px] font-medium shadow-sm transition-all duration-300">
-          <span className="text-amber-400 font-bold text-xs">{currentGlyph}</span>
+          <span className="text-white font-bold text-xs">{currentGlyph}</span>
           <span className="animate-in fade-in">{currentVerb}…</span>
         </div>
         <span className="font-mono text-[10px] tracking-wider text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-md font-medium">
@@ -163,7 +163,7 @@ export const DynamicStageTicker: React.FC<DynamicStageTickerProps> = ({
           key={`${stage.id}-${keywordIndex}`}
           className="font-mono text-xs text-zinc-300 flex items-center gap-1.5 transition-all duration-300 animate-in fade-in"
         >
-          <Loader2 className="w-3 h-3 text-indigo-400 animate-spin" />
+          <Loader2 className="w-3 h-3 text-white animate-spin" />
           <span>{stage.keywords[keywordIndex]}</span>
         </div>
       </div>

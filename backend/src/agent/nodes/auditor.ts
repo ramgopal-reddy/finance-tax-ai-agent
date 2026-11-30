@@ -262,6 +262,71 @@ You are FineTax AI, an elite Financial Strategist, Corporate/Startup Tax Special
   };
 }
 
+export function generateContextualFollowups(draft: string, query: string, entity: string): string[] {
+  const followups: string[] = [];
+  const q = query.toLowerCase();
+
+  // 1. Try extracting diagnostic follow-ups from the draft's "Proactive Recommendations & Follow-Up Diagnostics" section
+  const diagMatch = draft.match(/##\s*Proactive Recommendations[^\n]*\n([\s\S]*?)(?=\n##|\n###|\n_|$)/i);
+  if (diagMatch && diagMatch[1]) {
+    const lines = diagMatch[1].split("\n");
+    for (const line of lines) {
+      const clean = line.replace(/^\s*(?:\d+\.|\*|-)\s*/, "").trim();
+      if (!clean) continue;
+      // Extract title if present: e.g. "**Assess Business Activities**: Determine if..."
+      const boldMatch = clean.match(/^\*\*(.+?)\*\*[:\s]*(.*)/);
+      if (boldMatch) {
+        const title = boldMatch[1].trim();
+        const desc = boldMatch[2].trim();
+        if (title.length > 5 && title.length < 60) {
+          if (!/\?$/.test(title)) {
+            followups.push(`How do I ${title.replace(/^(Assess|Evaluate|Determine|Consult|Check|Explore|Maintain)\s+/i, "").toLowerCase()}?`);
+          } else {
+            followups.push(title);
+          }
+        } else if (desc.length > 10 && desc.length < 100) {
+          followups.push(desc.endsWith("?") ? desc : `${desc}?`);
+        }
+      } else if (clean.length > 10 && clean.length < 100) {
+        followups.push(clean.endsWith("?") ? clean : `${clean}?`);
+      }
+      if (followups.length >= 3) break;
+    }
+  }
+
+  // 2. If fewer than 2 followups extracted, use topic-aware contextual matrix
+  if (followups.length < 2) {
+    if (/\b(r&d|research and development|scientific research|35\(2ab\))\b/.test(q)) {
+      followups.push("What are the DSIR approval requirements and Form 3CM process for Section 35(2AB)?");
+      followups.push("Can software development and prototype testing qualify for scientific research deductions?");
+      followups.push("What is the difference between capital vs revenue expenditure under Section 35?");
+    } else if (/\b(tech machine|computer|hardware|server|laptop|equipment|machinery|depreciation)\b/.test(q)) {
+      followups.push("What is the exact depreciation rate on computers & servers under Section 32?");
+      followups.push("How does GST Input Tax Credit (ITC) interact with Section 32 depreciation?");
+      followups.push("Would leasing tech machines provide higher tax deductions than buying outright?");
+    } else if (/\b(startup|founder|dpiit|80-iac|angel tax)\b/.test(q) || entity.includes("Startup")) {
+      followups.push("How do I apply for Section 80-IAC 3-year 100% tax holiday certification?");
+      followups.push("What are the DPIIT Angel Tax exemption requirements under Section 56(2)(viib)?");
+      followups.push("How can founders roll over capital gains into DPIIT-certified startups under Section 54GB?");
+    } else if (/\b(esop|rsu|stock option|equity|vesting)\b/.test(q) || entity.includes("Equity")) {
+      followups.push("How should I time my ESOP exercise to minimize perquisite tax drag?");
+      followups.push("What is the capital gains holding period for unlisted startup shares vs listed equity?");
+      followups.push("How does the tax deferral under Section 192(1C) work for DPIIT startup ESOPs?");
+    } else if (/\b(44ada?|freelanc|consulting|contractor)\b/.test(q) || entity.includes("Freelancer")) {
+      followups.push("How does Section 44ADA presumptive taxation compare to standard salary structuring?");
+      followups.push("What are the 95% digital receipts conditions to claim the ₹75 Lakh limit under Sec 44ADA?");
+      followups.push("Do I need to maintain formal books of accounts or get a tax audit under 44ADA?");
+    } else {
+      followups.push("What is the exact break-even deduction point between New and Old Tax Regimes?");
+      followups.push("Can I restructure my package with corporate NPS 80CCD(2) up to 14% to pay zero tax?");
+      followups.push("Which Chapter VI-A deductions are still permitted under Section 115BAC?");
+    }
+  }
+
+  // Deduplicate and return top 3
+  return Array.from(new Set(followups)).slice(0, 3);
+}
+
 /** Stage 6: Context, Compliance & Format Verification Agent + Stage 7 Commit Prep */
 export function makeAuditor(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
@@ -316,20 +381,9 @@ export function makeAuditor(env: Env) {
       }
     }
 
-    // Formulate recommended follow-ups tailored to entity tier
-    const recommendedFollowups: string[] = [];
+    // Formulate dynamic contextual follow-ups from model diagnostics or topic matrix
     const entity = state.entityType || "Salaried/Package Employee";
-    if (entity.includes("Startup") || entity.includes("Founder")) {
-      recommendedFollowups.push("How do I apply for Section 80-IAC 3-year 100% tax holiday certification?");
-      recommendedFollowups.push("What are the DPIIT Angel Tax exemption requirements under Section 56(2)(viib)?");
-    } else if (entity.includes("Equity") || entity.includes("Stock")) {
-      recommendedFollowups.push("How should I time my ESOP exercise to minimize perquisite tax drag?");
-      recommendedFollowups.push("What is the capital gains holding period for unlisted startup shares vs listed equity?");
-    } else {
-      recommendedFollowups.push("Can I restructure my package with corporate NPS 80CCD(2) up to 14% to pay zero tax?");
-      recommendedFollowups.push("What is the exact break-even deduction point between New and Old Tax Regimes?");
-      recommendedFollowups.push("How does Section 44ADA presumptive taxation compare to salary structuring?");
-    }
+    const recommendedFollowups = generateContextualFollowups(final, state.redactedMessage, entity);
 
     // Cache valid answers if cacheable
     const faithfulness = bypass ? 1 : s.faithfulness;

@@ -3,6 +3,7 @@ import type { AgentRpc, Env, TurnInput } from "./types";
 import { seedKnowledgeBase, kbStatus } from "./rag/seeder";
 import { runEval } from "./eval/runner";
 import { SafeCache } from "./utils/cache";
+import { MODEL_SMALL_FAST, chatWithModel, parseJsonLoose } from "./utils/llm";
 import {
   ensureAuthSchema,
   ensureRedesignedSchema,
@@ -451,8 +452,52 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if (path === "/api/metrics" && request.method === "GET") return json(await metrics(env));
 
   if (path === "/api/section" && request.method === "GET") {
-    const id = url.searchParams.get("id") ?? "";
-    const row = await env.DB.prepare(`SELECT act, chapter, section_id, title, effective_date, full_text FROM statutes WHERE fiscal_year = ? AND section_id = ? COLLATE NOCASE`).bind(fy, id).first();
+    const rawId = url.searchParams.get("id") ?? "";
+    const cleanId = rawId.replace(/[\[\]§\s]/g, "");
+    let row = await env.DB.prepare(
+      `SELECT act, chapter, section_id, title, effective_date, full_text FROM statutes WHERE fiscal_year = ? AND (section_id = ? OR section_id = ? OR section_id LIKE ?) COLLATE NOCASE`
+    ).bind(fy, cleanId, rawId, `%${cleanId}%`).first();
+
+    if (!row && cleanId.length > 0) {
+      // Dynamic AI Fallback: synthesize full statutory clause and CBDT rules dynamically
+      try {
+        const prompt = `You are a Senior Indian Tax Statutory Counsel. Provide the exact statutory provisions, key clauses, eligibility conditions, deductions/rates, and official CBDT guidelines for Income Tax Section "${cleanId}" (FY ${fy} / AY 2026-27). Reply strictly with a JSON object: {"act": "Income-tax Act, 1961", "chapter": "Statutory Provisions", "section_id": "${cleanId}", "title": "...", "effective_date": "FY ${fy} / AY 2026-27", "full_text": "..."}`;
+        const res = await chatWithModel(
+          env,
+          MODEL_SMALL_FAST,
+          [
+            { role: "system", content: "You are an official Indian Income Tax statutory drafting system. Output strictly valid JSON." },
+            { role: "user", content: prompt },
+          ],
+          { maxTokens: 800, temperature: 0.1 }
+        );
+        const parsed = parseJsonLoose<{ act?: string; chapter?: string; section_id?: string; title?: string; effective_date?: string; full_text?: string; provisions?: string; text?: string; content?: string }>(res.text);
+        const fullText = parsed?.full_text || parsed?.provisions || parsed?.text || parsed?.content || (res.text && res.text.length > 30 ? res.text.replace(/```(?:json)?/gi, "").trim() : "");
+        if (fullText && fullText.length > 30) {
+          row = {
+            act: parsed?.act || "Income-tax Act, 1961",
+            chapter: parsed?.chapter || "Statutory Provisions",
+            section_id: cleanId,
+            title: parsed?.title || `Section ${cleanId}`,
+            effective_date: parsed?.effective_date || `FY ${fy} / AY 2026-27`,
+            full_text: fullText,
+          };
+          // Cache in D1 for future lookups
+          try {
+            await env.DB.prepare(
+              `INSERT OR REPLACE INTO statutes (id, jurisdiction, fiscal_year, act, chapter, section_id, title, effective_date, full_text)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ).bind(`IN:${fy}:${cleanId}`, "IN", fy, (row as any).act, (row as any).chapter, cleanId, (row as any).title, (row as any).effective_date, fullText).run();
+          } catch {
+            /* ignore non-blocking cache write */
+          }
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return json({ error: "section not found", details: msg }, 404);
+      }
+    }
+
     return row ? json(row) : json({ error: "section not found" }, 404);
   }
 

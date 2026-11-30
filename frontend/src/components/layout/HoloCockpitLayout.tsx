@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { ChatMessage as ChatMessageType, HoloTheme, AgentStage } from "@/types";
 import { WebGLQuantumCloud } from "@/components/hologram/WebGLQuantumCloud";
 import { DynamicStageTicker } from "@/components/chat/DynamicStageTicker";
@@ -38,6 +38,14 @@ export const HoloCockpitLayout: React.FC<HoloCockpitLayoutProps> = ({
   isPiiShieldActive,
   onTogglePiiShield,
 }) => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden relative w-full h-full bg-[#060609]">
       {/* 1. FULL-BLEED 65,000-PARTICLE SYSTEMATIC JARVIS/ULTRON WEBGL CORE */}
@@ -122,6 +130,7 @@ export const HoloCockpitLayout: React.FC<HoloCockpitLayoutProps> = ({
                   onSelectPrompt={onSendMessage}
                 />
               ))}
+              <div ref={messagesEndRef} />
             </div>
           )}
         </div>

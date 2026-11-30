@@ -34,7 +34,7 @@ export const ClaudeSpinner: React.FC<ClaudeSpinnerProps> = ({
     <div
       className={`inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900/80 border border-white/[0.08] backdrop-blur-md animate-subtle-float select-none shadow-sm ${className}`}
     >
-      <Loader2 className="w-3.5 h-3.5 text-[var(--color-primary)] animate-spin" />
+      <Loader2 className="w-3.5 h-3.5 text-white animate-spin" />
       <span className="font-mono text-xs tracking-tight text-zinc-300 font-medium">
         {currentVerb}
       </span>

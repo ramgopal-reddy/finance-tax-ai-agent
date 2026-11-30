@@ -62,6 +62,13 @@ export const AmbientCopilotLayout: React.FC<AmbientCopilotLayoutProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(true);
   const [showHud, setShowHud] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
   const [modalSize, setModalSize] = useState<{ width: number; height: number }>(() => {
     try {
       const saved = localStorage.getItem(SIZE_STORAGE_KEY);
@@ -399,7 +406,7 @@ export const AmbientCopilotLayout: React.FC<AmbientCopilotLayoutProps> = ({
                     onSelectSection={onSelectSection}
                     onSelectPrompt={onSendMessage}
                   />
-                ))
+                )).concat(<div key="messages-end" ref={messagesEndRef} />)
               )}
             </div>
 

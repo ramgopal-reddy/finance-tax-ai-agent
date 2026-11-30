@@ -76,7 +76,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   };
 
   const renderFormattedText = (raw: string) => {
-    const regex = /\[\s*(?:Sec(?:tion)?\.?|§)\s*([^\]]+?)\s*\]|\*\*(.+?)\*\*/gi;
+    // Matches: [Sec. X], **bold**, `code`, _italic_, *italic*
+    const regex = /\[\s*(?:Sec(?:tion)?\.?|§)\s*([^\]]+?)\s*\]|\*\*(.+?)\*\*|`([^`]+)`|(?<!\w)_([^_]+)_(?!\w)|(?<!\*)\*([^*]+)\*(?!\*)/gi;
     const parts: (string | React.ReactNode)[] = [];
     let lastIdx = 0;
     let match: RegExpExecArray | null;
@@ -86,7 +87,10 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         parts.push(raw.slice(lastIdx, match.index));
       }
       if (match[1]) {
-        const sectionId = match[1].trim();
+        // Citation: extract core section ID (e.g. "35(2AB)" from "35(2AB) of the Income Tax Act, 1961")
+        const rawSection = match[1].trim();
+        const coreMatch = rawSection.match(/\b(?:\d+[A-Z]*(?:\([^)]+\))*)/i);
+        const sectionId = coreMatch ? coreMatch[0] : rawSection.split(/\s+/)[0];
         parts.push(
           <button
             key={`cite-${match.index}`}
@@ -99,10 +103,32 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           </button>
         );
       } else if (match[2]) {
+        // Bold
         parts.push(
           <strong key={`bold-${match.index}`} className="font-semibold text-white">
             {match[2]}
           </strong>
+        );
+      } else if (match[3]) {
+        // Inline code
+        parts.push(
+          <code key={`code-${match.index}`} className="font-mono text-[11px] px-1 py-0.5 rounded bg-white/[0.08] text-indigo-300 border border-white/[0.08]">
+            {match[3]}
+          </code>
+        );
+      } else if (match[4]) {
+        // Underscore italic
+        parts.push(
+          <em key={`em-u-${match.index}`} className="italic text-zinc-300 font-normal">
+            {match[4]}
+          </em>
+        );
+      } else if (match[5]) {
+        // Asterisk italic
+        parts.push(
+          <em key={`em-a-${match.index}`} className="italic text-zinc-300 font-normal">
+            {match[5]}
+          </em>
         );
       }
       lastIdx = regex.lastIndex;
@@ -163,39 +189,70 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     };
 
     lines.forEach((line, idx) => {
-      if (line.trim().startsWith("|")) {
+      const trimmed = line.trim();
+
+      if (trimmed.startsWith("|")) {
         inTable = true;
-        tableRows.push(line.trim());
+        tableRows.push(trimmed);
         return;
       } else if (inTable) {
         flushTable(idx);
       }
 
-      if (line.startsWith("### ")) {
+      // Horizontal dividers
+      if (trimmed === "---" || trimmed === "***" || trimmed === "___") {
+        elements.push(<hr key={idx} className="my-3 border-white/[0.08]" />);
+        return;
+      }
+
+      // Headings
+      if (line.startsWith("# ")) {
         elements.push(
-          <h3
-            key={idx}
-            className="font-sans font-semibold text-sm text-white mt-2.5 mb-1.5 tracking-tight drop-shadow-sm"
-          >
-            {line.replace("### ", "")}
+          <h1 key={idx} className="font-sans font-bold text-base text-white mt-4 mb-2 tracking-tight">
+            {renderFormattedText(line.replace(/^#\s+/, ""))}
+          </h1>
+        );
+      } else if (line.startsWith("## ")) {
+        elements.push(
+          <h2 key={idx} className="font-sans font-bold text-sm text-indigo-300 border-b border-white/[0.08] pb-1 mt-4 mb-2 tracking-tight flex items-center gap-1.5">
+            <span className="text-indigo-400 font-mono text-xs">§</span>
+            <span>{line.replace(/^##\s+/, "")}</span>
+          </h2>
+        );
+      } else if (line.startsWith("### ")) {
+        elements.push(
+          <h3 key={idx} className="font-sans font-semibold text-xs text-zinc-100 mt-2.5 mb-1.5 tracking-tight drop-shadow-sm">
+            {line.replace(/^###\s+/, "")}
           </h3>
+        );
+      } else if (line.startsWith("#### ")) {
+        elements.push(
+          <h4 key={idx} className="font-sans font-medium text-xs text-zinc-300 mt-2 mb-1">
+            {line.replace(/^####\s+/, "")}
+          </h4>
         );
       } else if (line.startsWith("> ")) {
         elements.push(
           <blockquote
             key={idx}
-            className="my-2.5 p-3 rounded-lg border-l-2 border-[var(--color-primary)] bg-white/[0.04] text-xs font-sans text-zinc-100 leading-relaxed"
+            className="my-2.5 p-3 rounded-lg border-l-2 border-[var(--color-primary)] bg-white/[0.04] text-xs font-sans text-zinc-200 italic leading-relaxed"
           >
-            {renderFormattedText(line.replace("> ", ""))}
+            {renderFormattedText(line.replace(/^>\s+/, ""))}
           </blockquote>
         );
-      } else if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
+      } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
         elements.push(
           <li key={idx} className="ml-4 list-disc text-xs text-zinc-200 my-1 leading-relaxed">
-            {renderFormattedText(line.replace(/^[-*]\s+/, ""))}
+            {renderFormattedText(line.replace(/^\s*[-*]\s+/, ""))}
           </li>
         );
-      } else if (line.trim().length > 0) {
+      } else if (/^\d+\.\s+/.test(trimmed)) {
+        elements.push(
+          <li key={idx} className="ml-4 list-decimal text-xs text-zinc-200 my-1 leading-relaxed">
+            {renderFormattedText(line.replace(/^\s*\d+\.\s+/, ""))}
+          </li>
+        );
+      } else if (trimmed.length > 0) {
         elements.push(
           <p key={idx} className="my-1.5 text-xs text-zinc-100 leading-relaxed font-sans drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
             {renderFormattedText(line)}

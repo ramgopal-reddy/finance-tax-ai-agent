@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ChatMessage as ChatMessageType, HoloTheme, AgentStage, TaxScenario } from "@/types";
 import { WebGLQuantumCloud } from "@/components/hologram/WebGLQuantumCloud";
 import { DynamicStageTicker } from "@/components/chat/DynamicStageTicker";
@@ -49,6 +49,13 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
 }) => {
   const [showParams, setShowParams] = useState(true);
   const [showTelemetry, setShowTelemetry] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
 
   const [scenario, setScenario] = useState<TaxScenario>({
     grossIncome: 1500000,
@@ -365,6 +372,7 @@ export const BloombergTerminalLayout: React.FC<BloombergTerminalLayoutProps> = (
                     onSelectPrompt={onSendMessage}
                   />
                 ))}
+                <div ref={messagesEndRef} />
               </div>
             )}
           </div>
