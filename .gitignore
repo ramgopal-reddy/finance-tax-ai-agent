@@ -1,0 +1,43 @@
+# =============================================================================
+# Root .gitignore for FineTax AI
+# Strictly tracks: backend/, benchmark/, frontend/, .gitignore, README.md
+# =============================================================================
+
+# Excluded project directories
+backend_contains/
+researchPaper_contain/
+
+# Root scratch and temporary documentation files
+arch-simulation.html
+FRONTEND_BUILD_PROMPT_GUIDE.txt
+performance_report.html
+ScenariosToSelect.txt
+serve-frontend.mjs
+statutes_tax_saving_strategies.json
+SYSTEM_BENCHMARK_AND_EVALUATION.md
+taxSavingPrompt
+taxSavingPrompt.txt
+
+# Cloudflare & Runtime Artifacts
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Secrets & Environment Variables
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

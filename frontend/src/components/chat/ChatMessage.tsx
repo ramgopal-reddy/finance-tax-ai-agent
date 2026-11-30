@@ -1,0 +1,353 @@
+import React, { useState } from "react";
+import { ChatMessage as ChatMessageType, ToolCall, WebSearchResult } from "@/types";
+import { ScopeNotice } from "./ScopeNotice";
+import {
+  ThumbsUp,
+  ThumbsDown,
+  FileText,
+  Terminal,
+  ExternalLink,
+  ChevronDown,
+  ChevronRight,
+  ShieldCheck,
+  Copy,
+  Check,
+} from "lucide-react";
+import { ApiService } from "@/services/api";
+
+interface ChatMessageProps {
+  message: ChatMessageType;
+  onSelectSection: (sectionId: string) => void;
+  onSelectPrompt: (prompt: string) => void;
+}
+
+export const ChatMessage: React.FC<ChatMessageProps> = ({
+  message,
+  onSelectSection,
+  onSelectPrompt,
+}) => {
+  const { role, content, redactedContent, trace, feedback } = message;
+  const [userRating, setUserRating] = useState<1 | -1 | undefined>(feedback);
+  const [showTrace, setShowTrace] = useState(false);
+  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleRating = async (rating: 1 | -1) => {
+    setUserRating(rating);
+    setFeedbackSent(true);
+    await ApiService.sendFeedback({
+      sessionId: "session",
+      messageId: message.id,
+      rating,
+      faithfulness: trace?.faithfulness,
+    });
+  };
+
+  const handleCopyAnswer = () => {
+    navigator.clipboard.writeText(content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const renderFormattedText = (raw: string) => {
+    const regex = /\[\s*(?:Sec(?:tion)?\.?|§)\s*([^\]]+?)\s*\]|\*\*(.+?)\*\*/gi;
+    const parts: (string | React.ReactNode)[] = [];
+    let lastIdx = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(raw)) !== null) {
+      if (match.index > lastIdx) {
+        parts.push(raw.slice(lastIdx, match.index));
+      }
+      if (match[1]) {
+        const sectionId = match[1].trim();
+        parts.push(
+          <button
+            key={`cite-${match.index}`}
+            onClick={() => onSelectSection(sectionId)}
+            className="inline-flex items-center gap-1 mx-1 px-1.5 py-0.5 rounded bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.12] text-[var(--color-primary)] font-mono text-[11px] font-medium transition-colors"
+            title={`View statutory provisions for Sec. ${sectionId}`}
+          >
+            <FileText className="w-3 h-3" />
+            <span>Sec. {sectionId}</span>
+          </button>
+        );
+      } else if (match[2]) {
+        parts.push(
+          <strong key={`bold-${match.index}`} className="font-semibold text-white">
+            {match[2]}
+          </strong>
+        );
+      }
+      lastIdx = regex.lastIndex;
+    }
+    if (lastIdx < raw.length) {
+      parts.push(raw.slice(lastIdx));
+    }
+    return parts;
+  };
+
+  const renderMarkdown = (text: string) => {
+    const lines = text.split("\n");
+    const elements: React.ReactNode[] = [];
+    let inTable = false;
+    let tableRows: string[] = [];
+
+    const flushTable = (key: number) => {
+      if (tableRows.length === 0) return;
+      const headers = tableRows[0]
+        .split("|")
+        .filter((c) => c.trim().length > 0)
+        .map((c) => c.trim());
+      const bodyRows = tableRows.slice(2).map((r) =>
+        r
+          .split("|")
+          .filter((c) => c.trim().length > 0)
+          .map((c) => c.trim())
+      );
+
+      elements.push(
+        <div key={`table-${key}`} className="my-3 overflow-x-auto rounded-lg border border-white/[0.1] bg-black/20">
+          <table className="w-full text-left text-xs font-mono tabular-nums">
+            <thead className="bg-white/[0.05] text-zinc-300 border-b border-white/[0.08]">
+              <tr>
+                {headers.map((h, i) => (
+                  <th key={i} className="py-2 px-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.05]">
+              {bodyRows.map((row, ri) => (
+                <tr key={ri} className="hover:bg-white/[0.03] transition-colors">
+                  {row.map((cell, ci) => (
+                    <td key={ci} className="py-2 px-3 text-zinc-200">
+                      {renderFormattedText(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      tableRows = [];
+      inTable = false;
+    };
+
+    lines.forEach((line, idx) => {
+      if (line.trim().startsWith("|")) {
+        inTable = true;
+        tableRows.push(line.trim());
+        return;
+      } else if (inTable) {
+        flushTable(idx);
+      }
+
+      if (line.startsWith("### ")) {
+        elements.push(
+          <h3
+            key={idx}
+            className="font-sans font-semibold text-sm text-white mt-2.5 mb-1.5 tracking-tight drop-shadow-sm"
+          >
+            {line.replace("### ", "")}
+          </h3>
+        );
+      } else if (line.startsWith("> ")) {
+        elements.push(
+          <blockquote
+            key={idx}
+            className="my-2.5 p-3 rounded-lg border-l-2 border-[var(--color-primary)] bg-white/[0.04] text-xs font-sans text-zinc-100 leading-relaxed"
+          >
+            {renderFormattedText(line.replace("> ", ""))}
+          </blockquote>
+        );
+      } else if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
+        elements.push(
+          <li key={idx} className="ml-4 list-disc text-xs text-zinc-200 my-1 leading-relaxed">
+            {renderFormattedText(line.replace(/^[-*]\s+/, ""))}
+          </li>
+        );
+      } else if (line.trim().length > 0) {
+        elements.push(
+          <p key={idx} className="my-1.5 text-xs text-zinc-100 leading-relaxed font-sans drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
+            {renderFormattedText(line)}
+          </p>
+        );
+      }
+    });
+
+    if (inTable) flushTable(lines.length);
+    return elements;
+  };
+
+  // USER MESSAGE: Compact, proportional right-aligned glass pill
+  if (role === "user") {
+    return (
+      <div className="flex flex-col items-end my-2.5 w-full">
+        <div className="w-fit max-w-[82%] sm:max-w-[56%] rounded-2xl rounded-tr-sm glass-pill px-4 py-2.5 text-zinc-100 text-xs font-sans leading-relaxed">
+          {content}
+        </div>
+        {redactedContent && redactedContent !== content && (
+          <div className="mt-1 text-[11px] font-mono text-emerald-400 flex items-center gap-1">
+            <ShieldCheck className="w-3 h-3 text-emerald-400" />
+            <span>PII tokenized locally</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ASSISTANT MESSAGE: Left-aligned, proportional sheer glass card letting 3D cloud shine through
+  const isBlocked = trace?.blocked;
+
+  return (
+    <div className="flex flex-col items-start my-3 w-full">
+      <div
+        className={`w-fit max-w-[96%] md:max-w-[74%] lg:max-w-[64%] rounded-2xl rounded-tl-sm p-4 glass-card-sheer ${
+          isBlocked ? "border-amber-500/30 bg-amber-950/15" : ""
+        }`}
+      >
+        {isBlocked && trace?.blockCategory === "out_of_domain_scope" ? (
+          <ScopeNotice onSelectPrompt={onSelectPrompt} />
+        ) : (
+          <div>{renderMarkdown(content)}</div>
+        )}
+
+        {/* Web Search Sources Card */}
+        {trace?.webResults && trace.webResults.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-white/[0.08]">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300 mb-2">
+              <ExternalLink className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              <span>Regulatory Sources</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {trace.webResults.map((web: WebSearchResult, i: number) => (
+                <a
+                  key={i}
+                  href={web.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] transition-all flex flex-col justify-between group"
+                >
+                  <div>
+                    <div className="text-[11px] font-medium text-zinc-100 group-hover:text-[var(--color-primary)] transition-colors line-clamp-1">
+                      {web.title}
+                    </div>
+                    <div className="text-[10px] text-zinc-400 line-clamp-2 mt-1">
+                      {web.snippet}
+                    </div>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[9px] font-mono text-zinc-500">
+                    <span>{web.source}</span>
+                    <span className="text-[var(--color-primary)]">View &rarr;</span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action bar */}
+        <div className="mt-4 pt-2.5 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => handleRating(1)}
+              className={`p-1 rounded-md hover:bg-white/[0.08] transition-colors ${
+                userRating === 1 ? "text-emerald-400 bg-emerald-500/15" : "text-zinc-400"
+              }`}
+              title="Helpful"
+            >
+              <ThumbsUp className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => handleRating(-1)}
+              className={`p-1 rounded-md hover:bg-white/[0.08] transition-colors ${
+                userRating === -1 ? "text-rose-400 bg-rose-500/15" : "text-zinc-400"
+              }`}
+              title="Not helpful"
+            >
+              <ThumbsDown className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={handleCopyAnswer}
+              className="p-1 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-zinc-200 transition-colors ml-1"
+              title="Copy answer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            </button>
+            {feedbackSent && (
+              <span className="text-[10px] text-zinc-400 font-mono ml-1">Saved</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 text-[11px] text-zinc-300">
+            {trace?.faithfulness != null && (
+              <span className="text-emerald-400 font-medium">
+                Faithfulness {trace.faithfulness.toFixed(2)}
+              </span>
+            )}
+            {trace?.latencyMs && <span className="tabular-nums text-zinc-400">{(trace.latencyMs / 1000).toFixed(1)}s</span>}
+            <button
+              onClick={() => setShowTrace(!showTrace)}
+              className="inline-flex items-center gap-1 text-zinc-300 hover:text-white transition-colors"
+            >
+              <Terminal className="w-3 h-3" />
+              <span>Trace ({trace?.path.length || 0})</span>
+              {showTrace ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Trace Accordion */}
+        {showTrace && trace && (
+          <div className="mt-3 p-3 rounded-lg bg-black/30 border border-white/[0.08] text-xs font-mono space-y-2.5">
+            <div>
+              <div className="text-[10px] text-zinc-400 uppercase tracking-wider mb-1">
+                Execution Path
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {trace.path.map((node, idx) => (
+                  <React.Fragment key={idx}>
+                    <span className="px-2 py-0.5 rounded bg-white/[0.06] text-zinc-200 border border-white/[0.1] text-[10px]">
+                      {node}
+                    </span>
+                    {idx < trace.path.length - 1 && (
+                      <span className="text-zinc-500 text-[10px]">&rarr;</span>
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+
+            {trace.toolCalls && trace.toolCalls.length > 0 && (
+              <div>
+                <div className="text-[10px] text-zinc-400 uppercase tracking-wider mb-1">
+                  Deterministic Math Calls
+                </div>
+                {trace.toolCalls.map((tc: ToolCall, idx: number) => (
+                  <div key={idx} className="p-2 rounded bg-white/[0.04] border border-white/[0.08] my-1 text-[11px]">
+                    <div className="flex items-center justify-between font-medium text-zinc-200">
+                      <span>
+                        Step {tc.step}: {tc.tool}
+                      </span>
+                      <span className={tc.ok ? "text-emerald-400" : "text-rose-400"}>
+                        {tc.ok ? "PASS" : "FAIL"}
+                      </span>
+                    </div>
+                    {tc.math_trace && tc.math_trace.length > 0 && (
+                      <div className="mt-1 p-1.5 rounded bg-black/30 text-[10px] text-zinc-300 whitespace-pre-wrap">
+                        {tc.math_trace.join("\n")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

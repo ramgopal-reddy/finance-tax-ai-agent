@@ -1,0 +1,511 @@
+{
+  "jurisdiction": "IN",
+  "fiscal_year": "2025-26",
+  "effective_date": "2025-04-01",
+  "disclaimer": "Plain-language study summaries of the Income-tax Act, 1961 (as amended by the Finance Act, 2025) and the CGST/IGST Acts for FY 2025-26 (AY 2026-27). Not legal advice; verify against the official text at incometaxindia.gov.in and cbic.gov.in.",
+  "slabs": [
+    {
+      "regime": "new",
+      "lower": 0,
+      "upper": 400000,
+      "rate": 0
+    },
+    {
+      "regime": "new",
+      "lower": 400000,
+      "upper": 800000,
+      "rate": 5
+    },
+    {
+      "regime": "new",
+      "lower": 800000,
+      "upper": 1200000,
+      "rate": 10
+    },
+    {
+      "regime": "new",
+      "lower": 1200000,
+      "upper": 1600000,
+      "rate": 15
+    },
+    {
+      "regime": "new",
+      "lower": 1600000,
+      "upper": 2000000,
+      "rate": 20
+    },
+    {
+      "regime": "new",
+      "lower": 2000000,
+      "upper": 2400000,
+      "rate": 25
+    },
+    {
+      "regime": "new",
+      "lower": 2400000,
+      "upper": null,
+      "rate": 30
+    },
+    {
+      "regime": "old",
+      "lower": 0,
+      "upper": 250000,
+      "rate": 0
+    },
+    {
+      "regime": "old",
+      "lower": 250000,
+      "upper": 500000,
+      "rate": 5
+    },
+    {
+      "regime": "old",
+      "lower": 500000,
+      "upper": 1000000,
+      "rate": 20
+    },
+    {
+      "regime": "old",
+      "lower": 1000000,
+      "upper": null,
+      "rate": 30
+    }
+  ],
+  "sections": [
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XII-BC (Special provisions for certain persons)",
+      "section_id": "115BAC",
+      "title": "New tax regime for individuals and HUFs (default regime)",
+      "text": "Section 115BAC is the new tax regime and is the default regime for resident individuals and HUFs from FY 2023-24. For FY 2025-26 the slab rates are: up to ₹4,00,000 nil; ₹4,00,001 to ₹8,00,000 at 5%; ₹8,00,001 to ₹12,00,000 at 10%; ₹12,00,001 to ₹16,00,000 at 15%; ₹16,00,001 to ₹20,00,000 at 20%; ₹20,00,001 to ₹24,00,000 at 25%; and above ₹24,00,000 at 30%. The new regime disallows most chapter VI-A deductions and exemptions such as Section 80C, 80D, 80CCD(1B), HRA under Section 10(13A), LTA and interest on a self-occupied home loan under Section 24(b). Allowed items include the standard deduction on salary or pension under Section 16(ia) and the employer contribution to NPS under Section 80CCD(2). Health and Education Cess of 4% applies on the tax computed.",
+      "provisos": [
+        "An individual or HUF with no business or professional income may opt out of the new regime and choose the old regime every year while filing the return for that year.",
+        "A person with business or professional income can opt out of the new regime only once and may re-enter the new regime afterwards only once; the choice is made by filing Form 10-IEA before the due date of the return.",
+        "If the person does not opt out, the new regime applies automatically and the tax is computed under Section 115BAC(1A)."
+      ],
+      "keywords": [
+        "new tax regime",
+        "default regime",
+        "slab rates",
+        "opt out",
+        "Form 10-IEA",
+        "new vs old"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VIII (Rebates and reliefs)",
+      "section_id": "87A",
+      "title": "Rebate of income-tax for resident individuals with lower total income",
+      "text": "Section 87A gives a rebate to a resident individual whose total income does not exceed the prescribed limit. Under the New Regime (Section 115BAC) for FY 2025-26, the rebate applies if taxable income is up to ₹12,00,000 and the rebate equals the tax payable, subject to a maximum of ₹60,000. For a salaried taxpayer, after the ₹75,000 standard deduction, a gross salary up to ₹12,75,000 therefore results in zero income tax. Under the Old Regime, the rebate applies if taxable income is up to ₹5,00,000 and the rebate is capped at ₹12,500. The rebate is applied before adding the 4% Health and Education Cess.",
+      "provisos": [
+        "Under the New Regime, the rebate is not available against tax on special-rate income such as short-term capital gains under Section 111A and long-term capital gains under Section 112A; those taxes are payable even when the Section 87A rebate otherwise wipes out slab tax.",
+        "Marginal relief under the New Regime: if taxable income exceeds ₹12,00,000, the income tax payable is limited to the amount by which taxable income exceeds ₹12,00,000, so that the taxpayer is never worse off than the excess income.",
+        "Section 87A is available only to a resident individual; non-residents and HUFs cannot claim it."
+      ],
+      "keywords": [
+        "rebate",
+        "zero tax",
+        "12 lakh",
+        "12,00,000",
+        "60,000",
+        "5 lakh",
+        "12,500",
+        "marginal relief"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter IV-D (Income from salaries)",
+      "section_id": "16",
+      "title": "Standard deduction from salary under Section 16(ia)",
+      "text": "Section 16(ia) allows every salaried individual and pensioner a flat standard deduction from salary income without producing any bills. For FY 2025-26 the standard deduction is ₹75,000 under the New Regime and ₹50,000 under the Old Regime. For family pension, the deduction is the lower of one-third of the pension or ₹25,000 under the New Regime, and ₹15,000 under the Old Regime. The standard deduction is not available to persons with only business or professional income.",
+      "provisos": [
+        "Entertainment allowance and professional tax deductions under Section 16(ii) and 16(iii) are available only under the Old Regime."
+      ],
+      "keywords": [
+        "standard deduction",
+        "75,000",
+        "50,000",
+        "salaried",
+        "pension"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80C",
+      "title": "Deduction for specified investments and payments (Old Regime)",
+      "text": "Section 80C allows a deduction of up to ₹1,50,000 per financial year from gross total income to individuals and HUFs for specified investments and payments. Eligible items include Employees' Provident Fund and Public Provident Fund contributions, Equity Linked Savings Schemes (ELSS), 5-year tax-saving fixed deposits, National Savings Certificate, Sukanya Samriddhi Yojana, life insurance premiums, tuition fees for up to two children, and the principal repayment of a housing loan. The combined limit of ₹1,50,000 also covers Sections 80CCC and 80CCD(1). The deduction is available only under the Old Regime and is not allowed under the New Regime (Section 115BAC).",
+      "provisos": [
+        "The overall ceiling of ₹1,50,000 under Sections 80C, 80CCC and 80CCD(1) together cannot be exceeded, even if the individual invests more.",
+        "Housing loan principal repayment qualifies only if the property is not transferred within five years from the end of the financial year of possession."
+      ],
+      "keywords": [
+        "80C",
+        "1.5 lakh",
+        "1,50,000",
+        "ELSS",
+        "PPF",
+        "EPF",
+        "tax saving",
+        "old regime deduction"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80CCD(1B)",
+      "title": "Additional deduction for NPS contribution",
+      "text": "Section 80CCD(1B) allows an individual an additional deduction of up to ₹50,000 for contributions made to the National Pension System (NPS) or Atal Pension Yojana. This is over and above the ₹1,50,000 limit of Section 80C, so total deduction through 80C and NPS can reach ₹2,00,000. The deduction is available only under the Old Regime and is not allowed under the New Regime.",
+      "provisos": [
+        "The ₹50,000 limit applies to the individual's own contribution and is independent of the employer contribution covered by Section 80CCD(2)."
+      ],
+      "keywords": [
+        "NPS",
+        "80CCD(1B)",
+        "50,000",
+        "National Pension System",
+        "additional deduction"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80CCD(2)",
+      "title": "Deduction for employer contribution to NPS",
+      "text": "Section 80CCD(2) allows a deduction for the employer's contribution to the employee's NPS account. The ceiling is 14% of salary (basic plus dearness allowance) under the New Regime for all employees. Under the Old Regime the ceiling is 14% for central and state government employees and 10% for all other employees. This is one of the few chapter VI-A deductions that remains available under the New Regime (Section 115BAC), and it is additional to the employee's own contribution under Sections 80C and 80CCD(1B).",
+      "provisos": [
+        "The employer contribution must be made to the employee's NPS account for the deduction to apply; the employee's own contribution is covered separately by Sections 80CCD(1) and 80CCD(1B)."
+      ],
+      "keywords": [
+        "employer NPS",
+        "80CCD(2)",
+        "14%",
+        "new regime deduction"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80D",
+      "title": "Deduction for health insurance premium and preventive health check-up",
+      "text": "Section 80D allows a deduction for health insurance premiums and medical expenditure. For self, spouse and dependent children the limit is ₹25,000, or ₹50,000 if the person paying is a senior citizen (60 years or above). An additional deduction of ₹25,000 is available for premiums paid for parents, or ₹50,000 if the parents are senior citizens. The maximum deduction is therefore ₹1,00,000 where both the taxpayer and the parents are senior citizens. Preventive health check-ups are included within these limits up to ₹5,000. Premiums must be paid by a non-cash mode (except preventive check-ups). The deduction is available only under the Old Regime.",
+      "provisos": [
+        "Where no health insurance exists for a senior citizen, medical expenditure up to the senior-citizen limit can be claimed, but only if paid in non-cash mode.",
+        "The deduction is not available under the New Regime (Section 115BAC)."
+      ],
+      "keywords": [
+        "80D",
+        "health insurance",
+        "mediclaim",
+        "25,000",
+        "senior citizen",
+        "parents"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter III (Incomes which do not form part of total income)",
+      "section_id": "10(13A)",
+      "title": "House Rent Allowance (HRA) exemption",
+      "text": "Section 10(13A) read with Rule 2A exempts House Rent Allowance received by a salaried employee who pays rent for accommodation. The exempt amount is the least of: (a) the actual HRA received; (b) rent paid minus 10% of salary (basic plus dearness allowance forming part of retirement benefits, plus commission on turnover); and (c) 50% of salary if the employee lives in Delhi, Mumbai, Kolkata or Chennai, otherwise 40% of salary. The balance of HRA is taxable. The exemption is available only under the Old Regime and is not available under the New Regime (Section 115BAC). Rent receipts and landlord PAN are required if annual rent exceeds ₹1,00,000.",
+      "provisos": [
+        "If the employee does not actually pay rent, no HRA exemption is allowed.",
+        "Section 80GG may allow a limited deduction to persons who do not receive HRA but pay rent, under the Old Regime."
+      ],
+      "keywords": [
+        "HRA",
+        "house rent allowance",
+        "10(13A)",
+        "metro",
+        "rent receipts",
+        "landlord PAN"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter IV-C (Income from house property)",
+      "section_id": "24(b)",
+      "title": "Deduction of interest on housing loan",
+      "text": "Section 24(b) allows a deduction for interest paid on a loan taken to buy, construct, repair or reconstruct a house. For a self-occupied property the deduction is capped at ₹2,00,000 per year under the Old Regime. For a let-out property the entire interest is deductible, but the set-off of resulting house property loss against other income is limited to ₹2,00,000 per year. Under the New Regime the self-occupied interest deduction is not available, although interest on let-out property can be claimed against rental income only.",
+      "provisos": [
+        "The ₹2,00,000 limit applies for loans taken for acquisition or construction completed within five years from the end of the financial year of the loan."
+      ],
+      "keywords": [
+        "home loan interest",
+        "24(b)",
+        "2 lakh",
+        "self-occupied",
+        "let-out"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80TTA",
+      "title": "Deduction for interest on savings accounts",
+      "text": "Section 80TTA allows an individual or HUF (other than a senior citizen) a deduction of up to ₹10,000 on interest earned on savings accounts with banks, co-operative banks and post offices. Interest on fixed deposits is not covered. Senior citizens claim a higher deduction of ₹50,000 under Section 80TTB on both savings and deposit interest. Both deductions are available only under the Old Regime.",
+      "provisos": [
+        "Section 80TTB for senior citizens covers interest on deposits as well as savings accounts and is limited to ₹50,000."
+      ],
+      "keywords": [
+        "savings interest",
+        "80TTA",
+        "80TTB",
+        "10,000"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter VI-A (Deductions in computing total income)",
+      "section_id": "80E",
+      "title": "Deduction for interest on education loan",
+      "text": "Section 80E allows an individual a deduction for the entire interest paid on a loan taken for higher education of self, spouse, children or a student for whom the individual is the legal guardian. There is no monetary cap on the amount of interest. The deduction is available for a maximum of eight consecutive assessment years starting from the year in which repayment begins, or until the interest is fully paid, whichever is earlier. Only interest, not principal, qualifies, and the loan must be from a bank, financial institution or approved charitable institution. It is available only under the Old Regime.",
+      "provisos": [],
+      "keywords": [
+        "education loan",
+        "80E",
+        "higher education",
+        "eight years"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XII (Determination of tax in special cases)",
+      "section_id": "111A",
+      "title": "Short-term capital gains on listed equity (STT paid)",
+      "text": "Section 111A taxes short-term capital gains arising from the transfer of listed equity shares, units of equity-oriented mutual funds and units of a business trust on a recognised stock exchange where Securities Transaction Tax (STT) is paid. For transfers on or after 23 July 2024, which covers all of FY 2025-26, the rate is 20% (earlier 15%). A short-term asset here means one held for 12 months or less. The tax is computed at this special rate regardless of the regime and is in addition to cess.",
+      "provisos": [
+        "The Section 87A rebate cannot be claimed against tax on gains under Section 111A.",
+        "If the resident individual's other income is below the basic exemption limit, the shortfall can be adjusted against the short-term capital gains before applying the 20% rate."
+      ],
+      "keywords": [
+        "STCG",
+        "short term capital gains",
+        "20%",
+        "equity",
+        "STT",
+        "111A"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XII (Determination of tax in special cases)",
+      "section_id": "112A",
+      "title": "Long-term capital gains on listed equity (STT paid)",
+      "text": "Section 112A taxes long-term capital gains on listed equity shares, units of equity-oriented mutual funds and units of a business trust where STT is paid on sale (and on purchase for shares). For transfers on or after 23 July 2024, long-term capital gains above ₹1,25,000 in a financial year are taxed at 12.5% without indexation (earlier 10% above ₹1,00,000). The asset must be held for more than 12 months to be long-term. Grandfathering applies to shares acquired before 1 February 2018 using the fair market value as on 31 January 2018.",
+      "provisos": [
+        "The first ₹1,25,000 of long-term capital gains under Section 112A in a financial year is exempt.",
+        "The Section 87A rebate cannot be claimed against tax on gains under Section 112A."
+      ],
+      "keywords": [
+        "LTCG",
+        "long term capital gains",
+        "12.5%",
+        "1.25 lakh",
+        "1,25,000",
+        "112A",
+        "grandfathering"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XII (Determination of tax in special cases)",
+      "section_id": "112",
+      "title": "Long-term capital gains on other assets",
+      "text": "Section 112 taxes long-term capital gains on assets other than those covered by Section 112A, such as unlisted shares, land, buildings, gold and debt-oriented funds. For transfers on or after 23 July 2024 the rate is 12.5% without indexation benefit. A resident individual or HUF who acquired land or a building before 23 July 2024 can choose to pay tax at 20% with indexation instead, if that results in lower tax. Land and buildings are long-term if held for more than 24 months; unlisted shares are long-term after 24 months; most other assets after 36 months.",
+      "provisos": [
+        "The indexation option at 20% applies only to resident individuals and HUFs for land or buildings acquired before 23 July 2024."
+      ],
+      "keywords": [
+        "LTCG property",
+        "12.5%",
+        "indexation",
+        "20%",
+        "land building",
+        "unlisted shares"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter IV-F (Capital gains)",
+      "section_id": "54",
+      "title": "Exemption of long-term gain on residential house reinvested in a house",
+      "text": "Section 54 exempts long-term capital gain on the sale of a residential house if an individual or HUF buys one residential house in India within one year before or two years after the sale, or constructs one within three years after the sale. The exemption is limited to the cost of the new house, and the maximum amount of cost considered for the exemption is ₹10 crore. Where the gain is not reinvested before the return due date it must be deposited in the Capital Gains Account Scheme. The new house must not be sold within three years or the exemption is withdrawn.",
+      "provisos": [],
+      "keywords": [
+        "54",
+        "sale of house",
+        "reinvest",
+        "capital gains account scheme",
+        "10 crore"
+      ]
+    },
+    {
+      "act": "Finance Act, 2025",
+      "chapter": "First Schedule (Rates of income-tax)",
+      "section_id": "FA2025-CESS",
+      "title": "Health and Education Cess",
+      "text": "Health and Education Cess at 4% of income-tax plus surcharge applies to all taxpayers in FY 2025-26 under both the New Regime and the Old Regime. The cess is calculated after the Section 87A rebate and marginal relief have been applied. Because the cess is levied on the net tax, a taxpayer whose tax is reduced to zero by Section 87A also pays zero cess.",
+      "provisos": [],
+      "keywords": [
+        "cess",
+        "4%",
+        "health and education cess"
+      ]
+    },
+    {
+      "act": "Finance Act, 2025",
+      "chapter": "First Schedule (Rates of income-tax)",
+      "section_id": "FA2025-SURCHARGE",
+      "title": "Surcharge on high incomes",
+      "text": "A surcharge applies on income-tax for high incomes: 10% where total income exceeds ₹50 lakh, 15% above ₹1 crore, 25% above ₹2 crore, and 37% above ₹5 crore under the Old Regime. Under the New Regime the maximum surcharge is capped at 25%. Surcharge on dividend and capital gains under Sections 111A, 112 and 112A is capped at 15%. Marginal relief is available so that the tax plus surcharge does not exceed the income above the threshold. Surcharge is added before the 4% cess.",
+      "provisos": [],
+      "keywords": [
+        "surcharge",
+        "50 lakh",
+        "1 crore",
+        "high income",
+        "marginal relief"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XVII-B (Collection and recovery of tax: deduction at source)",
+      "section_id": "192",
+      "title": "TDS on salary",
+      "text": "Under Section 192 the employer deducts tax at source from salary at the average rate of income-tax computed on the estimated annual income of the employee. The employer applies the New Regime by default unless the employee informs the employer of the choice of the Old Regime. The employee must submit investment declarations, rent receipts and proof of other deductions so that the employer can adjust TDS under the Old Regime. The employer issues Form 16 after the end of the year. The employee can switch regimes while filing the return even if the employer deducted tax under a different regime, if eligible.",
+      "provisos": [],
+      "keywords": [
+        "TDS salary",
+        "Form 16",
+        "employer deduction",
+        "regime declaration"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XIV (Procedure for assessment)",
+      "section_id": "139(1)",
+      "title": "Due date for filing the income-tax return",
+      "text": "Section 139(1) requires every person whose total income before claiming deductions exceeds the basic exemption limit to file an income-tax return. The ordinary due date for individuals who do not require an audit is 31 July of the assessment year, although the date is sometimes extended by the CBDT. For FY 2025-26 the assessment year is AY 2026-27. Individuals with total income above ₹50 lakh must use ITR-2 or ITR-3 and report assets and liabilities. A belated return can be filed up to 31 December of the assessment year, and a revised return up to 31 December as well.",
+      "provisos": [
+        "Under the New Regime the basic exemption limit relevant for the filing obligation is ₹4,00,000; under the Old Regime it is ₹2,50,000 for individuals below 60 years.",
+        "Persons with a business income who opt out of the New Regime must file Form 10-IEA before the due date."
+      ],
+      "keywords": [
+        "due date",
+        "31 July",
+        "ITR",
+        "filing deadline",
+        "AY 2026-27",
+        "belated return"
+      ]
+    },
+    {
+      "act": "Income-tax Act, 1961",
+      "chapter": "Chapter XXI (Penalties imposable)",
+      "section_id": "234F",
+      "title": "Fee for late filing of return",
+      "text": "Section 234F imposes a late filing fee on a person who fails to furnish the return by the due date under Section 139(1). The fee is ₹5,000 if the return is filed after the due date but on or before 31 December of the assessment year, and ₹10,000 if it is filed after that. If total income does not exceed ₹5,00,000 the fee is capped at ₹1,000. Interest under Sections 234A, 234B and 234C may also apply on unpaid tax.",
+      "provisos": [],
+      "keywords": [
+        "late fee",
+        "234F",
+        "5,000",
+        "belated return penalty"
+      ]
+    },
+    {
+      "act": "Central Goods and Services Tax Act, 2017",
+      "chapter": "Chapter VI (Registration)",
+      "section_id": "CGST-22",
+      "title": "Persons liable for GST registration (turnover threshold)",
+      "text": "Section 22 of the CGST Act requires a supplier to register for GST if aggregate turnover in a financial year exceeds the prescribed threshold. The threshold is ₹40 lakh for suppliers of goods only (₹20 lakh in special category states such as those in the North-East), and ₹20 lakh for suppliers of services (₹10 lakh in special category states). Aggregate turnover is computed on an all-India basis for persons with the same PAN and includes taxable supplies, exempt supplies, exports and inter-state supplies, but excludes taxes themselves and inward supplies on which tax is paid under reverse charge.",
+      "provisos": [
+        "A person below the threshold may register voluntarily under Section 25(3), after which all registration obligations apply.",
+        "Persons liable for compulsory registration under Section 24 must register regardless of turnover."
+      ],
+      "keywords": [
+        "GST registration",
+        "threshold",
+        "40 lakh",
+        "20 lakh",
+        "aggregate turnover",
+        "register"
+      ]
+    },
+    {
+      "act": "Central Goods and Services Tax Act, 2017",
+      "chapter": "Chapter VI (Registration)",
+      "section_id": "CGST-24",
+      "title": "Compulsory registration regardless of turnover",
+      "text": "Section 24 of the CGST Act requires certain persons to register for GST irrespective of turnover. These include persons making inter-state taxable supplies (subject to notified exemptions for small suppliers), casual taxable persons, persons liable to pay tax under reverse charge, non-resident taxable persons, input service distributors, persons supplying through e-commerce operators (subject to notified exceptions), and e-commerce operators who collect tax at source. Such persons cannot rely on the turnover threshold and generally cannot use the composition scheme.",
+      "provisos": [],
+      "keywords": [
+        "compulsory registration",
+        "interstate",
+        "e-commerce",
+        "casual taxable person",
+        "reverse charge"
+      ]
+    },
+    {
+      "act": "Central Goods and Services Tax Act, 2017",
+      "chapter": "Chapter II (Administration) / Chapter IV (Time and value of supply)",
+      "section_id": "CGST-10",
+      "title": "Composition levy (Composition Scheme)",
+      "text": "Section 10 of the CGST Act offers the composition scheme to small taxpayers. A registered person whose aggregate turnover in the preceding financial year did not exceed ₹1.5 crore (₹75 lakh in some special category states) may opt to pay tax at a low flat rate on turnover instead of regular GST. The rates are 1% of turnover for manufacturers and traders (0.5% CGST plus 0.5% SGST), 5% for restaurants not serving alcohol, and 6% for other service providers under the Section 10(2A) option (3% CGST plus 3% SGST), available up to ₹50 lakh turnover. A composition dealer cannot collect tax from customers, issue a tax invoice, or claim input tax credit. Tax is paid quarterly using Form CMP-08 and an annual return is filed in GSTR-4.",
+      "provisos": [
+        "A composition dealer cannot make inter-state outward supplies of goods, cannot supply goods through e-commerce operators who collect TCS, and cannot supply non-taxable goods.",
+        "A person supplying services only (other than restaurant services) can opt for the Section 10(2A) scheme at 6% if turnover does not exceed ₹50 lakh.",
+        "A person who crosses the turnover limit during the year must leave the composition scheme from the date the limit is crossed."
+      ],
+      "keywords": [
+        "composition scheme",
+        "1.5 crore",
+        "1%",
+        "6%",
+        "5%",
+        "CMP-08",
+        "GSTR-4",
+        "small taxpayer"
+      ]
+    },
+    {
+      "act": "Integrated Goods and Services Tax Act, 2017",
+      "chapter": "Chapter II (Levy and collection of tax)",
+      "section_id": "IGST-5",
+      "title": "Levy of IGST on inter-state supplies",
+      "text": "Section 5 of the IGST Act levies Integrated GST on inter-state supplies of goods or services at the notified rate. For an intra-state supply, the tax rate is split equally between CGST (Central) and SGST or UTGST (State), for example 18% GST is 9% CGST plus 9% SGST. For an inter-state supply the full rate is collected as IGST, for example 18% IGST. Input tax credit of IGST is utilised first against IGST liability, then CGST, then SGST. The place of supply rules decide whether a supply is inter-state or intra-state.",
+      "provisos": [],
+      "keywords": [
+        "IGST",
+        "CGST SGST",
+        "interstate",
+        "intra-state",
+        "place of supply",
+        "18%"
+      ]
+    },
+    {
+      "act": "Central Goods and Services Tax Act, 2017",
+      "chapter": "Chapter IX (Returns)",
+      "section_id": "CGST-39",
+      "title": "Furnishing of GST returns",
+      "text": "Section 39 of the CGST Act requires every registered person other than composition dealers, input service distributors and certain others to file a monthly return in Form GSTR-3B declaring the summary of outward supplies, input tax credit and tax payable, and to pay the tax by the 20th of the following month. Details of outward supplies are reported in GSTR-1 by the 11th of the next month. Small taxpayers with aggregate turnover up to ₹5 crore may opt for the Quarterly Return Monthly Payment (QRMP) scheme and file GSTR-1 and GSTR-3B quarterly while paying tax monthly. An annual return in GSTR-9 is also required, subject to thresholds.",
+      "provisos": [
+        "Composition dealers file CMP-08 quarterly and GSTR-4 annually instead of GSTR-3B."
+      ],
+      "keywords": [
+        "GSTR-3B",
+        "GSTR-1",
+        "monthly return",
+        "QRMP",
+        "due date 20th",
+        "annual return GSTR-9"
+      ]
+    }
+  ]
+}

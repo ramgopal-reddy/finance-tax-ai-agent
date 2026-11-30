@@ -1,0 +1,26 @@
+{
+  "name": "finetax-backend",
+  "version": "1.0.0",
+  "description": "FineTax: privacy-preserving multi-agent tax intelligence on Cloudflare's no-credit-card Free Tier",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "provision": "node scripts/provision.mjs",
+    "wrangler": "node node_modules/wrangler/wrangler-dist/cli.js",
+    "dev": "node node_modules/wrangler/wrangler-dist/cli.js dev",
+    "deploy": "node node_modules/wrangler/wrangler-dist/cli.js deploy",
+    "db:migrate:local": "node node_modules/wrangler/wrangler-dist/cli.js d1 migrations apply finetax-db --local",
+    "db:migrate:remote": "node node_modules/wrangler/wrangler-dist/cli.js d1 migrations apply finetax-db --remote",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx ../benchmark/run_all_benchmarks.ts"
+  },
+  "dependencies": {
+    "agents": "^0.34.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261125.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.168.0"
+  }
+}
