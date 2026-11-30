@@ -86,6 +86,46 @@ export async function ensureAuthSchema(env: Env): Promise<void> {
   ).run();
 }
 
+export async function ensureRedesignedSchema(env: Env): Promise<void> {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS user_profiles_v2 (
+      user_id TEXT PRIMARY KEY,
+      session_id TEXT,
+      jurisdiction TEXT NOT NULL DEFAULT 'IN',
+      entity_type TEXT NOT NULL DEFAULT 'Salaried/Package Employee',
+      compensation_tier TEXT NOT NULL DEFAULT '10L-20L',
+      response_style TEXT NOT NULL DEFAULT '{"tone":"professional","verbosity":"comprehensive","formatting":"bulleted_breakdowns"}',
+      profile_json TEXT NOT NULL DEFAULT '{}',
+      updated_at INTEGER NOT NULL
+    )`
+  ).run();
+
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS long_term_memories (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      fact_type TEXT NOT NULL,
+      fact_content TEXT NOT NULL,
+      embedding TEXT,
+      created_at INTEGER NOT NULL
+    )`
+  ).run();
+
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS chat_logs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      entity_tier TEXT,
+      sources_json TEXT,
+      metadata_json TEXT,
+      created_at INTEGER NOT NULL
+    )`
+  ).run();
+}
+
 export const MASTER_TEST_USER_ID = "u-test-master";
 export const DEFAULT_TEST_EMAIL = "test@finetax.ai";
 

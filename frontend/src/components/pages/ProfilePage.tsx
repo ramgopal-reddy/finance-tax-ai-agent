@@ -28,10 +28,24 @@ interface ProfilePageProps {
 }
 
 const TAXPAYER_TYPES = [
-  "Salaried Individual",
-  "Business / Freelancer",
-  "Corporate Executive",
-  "HUF / Family Office",
+  "Salaried/Package Employee",
+  "Equity/Stock-Based Employee",
+  "Startup Founder/Entity",
+  "Freelancer/Contractor",
+  "HNWI/Investor",
+];
+
+const COMPENSATION_TIERS = [
+  "<10L",
+  "10L-20L",
+  ">20L",
+  "DPIIT-Recognized Startup",
+];
+
+const FORMATTING_STYLES = [
+  { id: "bulleted_breakdowns", label: "Bulleted Breakdowns" },
+  { id: "tabular_comparisons", label: "Tabular Comparisons" },
+  { id: "statutory_codified", label: "Statutory Codified" },
 ];
 
 const FISCAL_YEARS = ["FY 2025-26", "FY 2024-25"];
@@ -44,7 +58,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onLaunchTemplatePrompt,
 }) => {
   const [name, setName] = useState(user.name);
-  const [taxpayerType, setTaxpayerType] = useState(user.taxpayerType || "Salaried Individual");
+  const [taxpayerType, setTaxpayerType] = useState(user.taxpayerType || "Salaried/Package Employee");
+  const [compensationTier, setCompensationTier] = useState("10L-20L");
+  const [formattingStyle, setFormattingStyle] = useState("bulleted_breakdowns");
   const [fiscalYear, setFiscalYear] = useState(user.fiscalYear || "FY 2025-26");
   const [selectedDomain, setSelectedDomain] = useState<PromptDomainId>(
     user.selectedDomain || "tax_saving"
@@ -55,9 +71,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   useEffect(() => {
     setName(user.name);
-    setTaxpayerType(user.taxpayerType || "Salaried Individual");
+    setTaxpayerType(user.taxpayerType || "Salaried/Package Employee");
     setFiscalYear(user.fiscalYear || "FY 2025-26");
     setSelectedDomain(user.selectedDomain || "tax_saving");
+
+    // Fetch live profile from backend
+    if (user.token) {
+      ApiService.getProfile(user.token).then((res) => {
+        if (res?.profile) {
+          if (res.profile.entityType) setTaxpayerType(res.profile.entityType);
+          if (res.profile.compensationTier) setCompensationTier(res.profile.compensationTier);
+          if (res.profile.responseStyle?.formatting) setFormattingStyle(res.profile.responseStyle.formatting);
+        }
+      });
+    }
   }, [user]);
 
   useEffect(() => {
@@ -75,7 +102,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const activeGroup = domains.find((d) => d.id === selectedDomain) || domains[0];
   const quotaPct = Math.min(100, Math.round((user.neuronsUsed / user.neuronsLimit) * 100));
 
-  const handleSaveProfile = (e?: React.FormEvent) => {
+  const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const updated: UserProfile = {
       ...user,
@@ -86,6 +113,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     };
     localStorage.setItem("finetax_user", JSON.stringify(updated));
     onUpdateUser(updated);
+
+    // Sync to backend D1 user_profiles_v2
+    if (user.token) {
+      await ApiService.updateProfile({
+        entityType: taxpayerType,
+        compensationTier,
+        responseStyle: { formatting: formattingStyle, tone: "professional", verbosity: "comprehensive" },
+      }, user.token);
+    }
+
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2200);
   };
@@ -164,7 +201,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-zinc-400 mb-1 text-[11px]">Taxpayer Category</label>
+                  <label className="block text-zinc-400 mb-1 text-[11px]">Taxpayer Entity Type</label>
                   <select
                     value={taxpayerType}
                     onChange={(e) => setTaxpayerType(e.target.value)}
@@ -173,6 +210,36 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     {TAXPAYER_TYPES.map((t) => (
                       <option key={t} value={t}>
                         {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 mb-1 text-[11px]">Compensation / Revenue Tier</label>
+                  <select
+                    value={compensationTier}
+                    onChange={(e) => setCompensationTier(e.target.value)}
+                    className="w-full bg-zinc-950/80 border border-white/[0.1] rounded-xl py-2 px-3 text-zinc-100 focus:border-[var(--color-primary)]/50 focus:outline-none"
+                  >
+                    {COMPENSATION_TIERS.map((tier) => (
+                      <option key={tier} value={tier}>
+                        {tier}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-zinc-400 mb-1 text-[11px]">Response Advisory Formatting</label>
+                  <select
+                    value={formattingStyle}
+                    onChange={(e) => setFormattingStyle(e.target.value)}
+                    className="w-full bg-zinc-950/80 border border-white/[0.1] rounded-xl py-2 px-3 text-zinc-100 focus:border-[var(--color-primary)]/50 focus:outline-none"
+                  >
+                    {FORMATTING_STYLES.map((style) => (
+                      <option key={style.id} value={style.id}>
+                        {style.label}
                       </option>
                     ))}
                   </select>

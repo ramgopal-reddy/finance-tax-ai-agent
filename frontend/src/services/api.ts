@@ -412,6 +412,14 @@ You can inspect official legislative clauses directly by clicking [Sec. 115BAC] 
         neurons: 2.8,
         errors: [],
       },
+      response_text: answer,
+      detected_entity_tier: "Salaried/Package Employee (10L-20L)",
+      recommended_followups: [
+        "How can I structure my salary with corporate NPS Section 80CCD(2) to save more?",
+        "What is the exact break-even deduction point between New and Old Tax Regimes?",
+        "How does HRA exemption under Section 10(13A) apply to my rent payment?",
+      ],
+      sources_used: ["Income-tax Act Sec. 115BAC", "Income-tax Act Sec. 87A", "CBDT Circular Notifications"],
     };
 
     if (onDone) onDone(result);
@@ -491,6 +499,46 @@ You can inspect official legislative clauses directly by clicking [Sec. 115BAC] 
   static async getSlabs(fy?: string, token?: string): Promise<any> {
     try {
       const res = await fetch(`${API_BASE}/api/slabs${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`, {
+        headers: this.getHeaders(token),
+      });
+      if (res.ok) return await res.json();
+    } catch {}
+    return null;
+  }
+
+  static async getProfile(token?: string): Promise<any> {
+    try {
+      const res = await fetch(`${API_BASE}/api/profile`, {
+        headers: this.getHeaders(token),
+      });
+      if (res.ok) return await res.json();
+    } catch {}
+    return {
+      ok: true,
+      profile: {
+        entityType: "Salaried/Package Employee",
+        compensationTier: "10L-20L",
+        responseStyle: { tone: "professional", verbosity: "comprehensive", formatting: "bulleted_breakdowns" },
+      },
+    };
+  }
+
+  static async updateProfile(data: any, token?: string): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE}/api/profile`, {
+        method: "POST",
+        headers: this.getHeaders(token),
+        body: JSON.stringify(data),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  static async getTaskState(sessionId: string, token?: string): Promise<any> {
+    try {
+      const res = await fetch(`${API_BASE}/api/task/state?session=${encodeURIComponent(sessionId)}`, {
         headers: this.getHeaders(token),
       });
       if (res.ok) return await res.json();

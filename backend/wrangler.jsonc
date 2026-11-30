@@ -25,15 +25,18 @@
     }
   ],
 
-  // Read-heavy rule cache. Run `npm run provision` to fill the id.
-  "kv_namespaces": [{ "binding": "CACHE", "id": "6b61aeb9933a442e9b0f6a4f29a1b994" }],
+  // Read-heavy rule cache and task state store.
+  "kv_namespaces": [
+    { "binding": "CACHE", "id": "6b61aeb9933a442e9b0f6a4f29a1b994" },
+    { "binding": "KV", "id": "870be1f60e1e4979a382ef7478a0caa7" }
+  ],
 
   "vars": {
     "DEFAULT_FY": "2025-26",
     "ENABLE_LLAMA_GUARD": "false",
     "AI_GATEWAY_ID": "",
     "API_SECRET": "",
-    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,https://finetax.pages.dev",
+    "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,https://finance-tax-ai-agent.pages.dev",
     "TEST_USER_EMAIL": "test@finetax.ai",
     "TEST_USER_PASSWORD": ""
   },

@@ -121,8 +121,32 @@ export function makeGatekeeper(env: Env) {
       };
     }
 
-    // System-level domain scope guardrail: handle greetings and block non-finance queries (0 Neurons)
-    const domain = checkDomainScope(state.userMessage);
+    // System-level domain scope guardrail: Stage 1 Ingestion Gate with Contextual Continuity Bypass
+    const hasHistory = Array.isArray(state.history) && state.history.length > 0;
+    const domain = checkDomainScope(state.userMessage, hasHistory);
+    const isElliptical = domain.tier === "continuity_bypass";
+
+    // Write initial task state to KV / DB log for session synchronization
+    const userId = state.userId || "user_default";
+    const taskKey = `${userId}:${state.sessionId}`;
+    try {
+      await env.CACHE.put(
+        `ACTIVE_TASK_STATE:${taskKey}`,
+        JSON.stringify({
+          task_key: taskKey,
+          user_id: userId,
+          session_id: state.sessionId,
+          current_stage: "gatekeeper",
+          status: domain.allowed || domain.category === "greeting" ? "IN_PROGRESS" : "REJECTED",
+          turn_count: (state.history?.length || 0) + 1,
+          last_updated: Date.now(),
+        }),
+        { expirationTtl: 3600 }
+      );
+    } catch {
+      /* ignore KV error in non-prod */
+    }
+
     if (domain.category === "greeting") {
       return {
         redactedMessage: text,
@@ -153,6 +177,14 @@ export function makeGatekeeper(env: Env) {
       };
     }
 
-    return { redactedMessage: text, redactions, blocked: false, neurons, tokens, llmCalls };
+    return {
+      redactedMessage: text,
+      redactions,
+      blocked: false,
+      isEllipticalFollowup: isElliptical,
+      neurons,
+      tokens,
+      llmCalls,
+    };
   };
 }

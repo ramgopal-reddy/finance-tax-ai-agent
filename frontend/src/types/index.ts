@@ -78,6 +78,10 @@ export interface TurnResult {
   answer: string;
   citations: string[];
   trace: AgentTrace;
+  response_text?: string;
+  detected_entity_tier?: string;
+  recommended_followups?: string[];
+  sources_used?: string[];
 }
 
 export interface ChatMessage {
@@ -87,10 +91,26 @@ export interface ChatMessage {
   redactedContent?: string;
   trace?: AgentTrace;
   citations?: string[];
+  detected_entity_tier?: string;
+  recommended_followups?: string[];
+  sources_used?: string[];
   timestamp: number;
   isStreaming?: boolean;
   activeStage?: AgentStage;
   feedback?: 1 | -1;
+}
+
+export interface UserProfileV2 {
+  userId: string;
+  jurisdiction: string;
+  entityType: string;
+  compensationTier: string;
+  responseStyle: {
+    tone?: "professional" | "conversational" | "executive";
+    verbosity?: "concise" | "comprehensive" | "diagnostic";
+    formatting?: "bulleted_breakdowns" | "tabular_comparisons" | "statutory_codified";
+  };
+  updatedAt: number;
 }
 
 export interface ChatSession {

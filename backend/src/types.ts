@@ -4,6 +4,7 @@ export interface Env {
   AI: Ai;
   DB: D1Database;
   CACHE: KVNamespace;
+  KV?: KVNamespace;
   FineTaxAgent: DurableObjectNamespace<FineTaxAgent>;
   API_SECRET?: string;
   ALLOWED_ORIGINS?: string;
@@ -13,6 +14,55 @@ export interface Env {
   JWT_SECRET?: string;
   TEST_USER_EMAIL?: string;
   TEST_USER_PASSWORD?: string;
+  GEMINI_API_KEY?: string;
+  STAGE_SYNC_DELAY_ENABLED?: string;
+  VECTORIZE?: any;
+}
+
+export type EntityType =
+  | "Salaried/Package Employee"
+  | "Equity/Stock-Based Employee"
+  | "Startup Founder/Entity"
+  | "Freelancer/Contractor"
+  | "HNWI/Investor";
+
+export type CompensationTier = "<10L" | "10L-20L" | ">20L" | "DPIIT-Recognized Startup";
+
+export interface ResponseStyle {
+  tone?: "professional" | "conversational" | "executive";
+  verbosity?: "concise" | "comprehensive" | "diagnostic";
+  formatting?: "bulleted_breakdowns" | "tabular_comparisons" | "statutory_codified";
+}
+
+export interface UserProfileV2 {
+  user_id: string;
+  session_id?: string;
+  jurisdiction: string;
+  entity_type: EntityType;
+  compensation_tier: CompensationTier;
+  response_style: ResponseStyle;
+  profile_json: string;
+  updated_at: number;
+}
+
+export interface LongTermMemory {
+  id: string;
+  user_id: string;
+  fact_type: "ENTITY_CLASSIFICATION" | "FINANCIAL_GOAL" | "HISTORICAL_MILESTONE" | "PERSISTENT_ENTITY_FACT";
+  fact_content: string;
+  embedding?: string;
+  created_at: number;
+}
+
+export interface ActiveTaskState {
+  task_key: string; // "user_id:session_id"
+  user_id: string;
+  session_id: string;
+  current_stage: string;
+  status: "IN_PROGRESS" | "COMPLETED" | "FAILED" | "REJECTED";
+  turn_count: number;
+  last_updated: number;
+  variables: Record<string, unknown>;
 }
 
 export type Intent =
@@ -73,6 +123,7 @@ export interface ExtractedParams {
 
 export interface FineTaxState {
   sessionId: string;
+  userId?: string;
   fy: string;
   jurisdiction: string;
   userMessage: string;
@@ -103,6 +154,15 @@ export interface FineTaxState {
   auditNotes: string[];
   citations: string[];
   finalAnswer?: string;
+  // Redesign Architecture Metadata
+  entityType?: EntityType;
+  compensationTier?: CompensationTier;
+  responseStyle?: ResponseStyle;
+  detectedEntityTier?: string;
+  recommendedFollowups?: string[];
+  sourcesUsed?: string[];
+  isEllipticalFollowup?: boolean;
+  longTermMemories?: string[];
   path: string[];
   timings: Record<string, number>;
   llmCalls: number;
@@ -115,6 +175,8 @@ export interface TurnInput {
   message: string;
   fy?: string;
   stateless?: boolean;
+  sessionId?: string;
+  userId?: string;
   onStage?: (stage: StageItem) => void;
 }
 
@@ -165,6 +227,11 @@ export interface TurnResult {
   answer: string;
   citations: string[];
   trace: AgentTrace;
+  // Redesign Architecture structured fields
+  response_text?: string;
+  detected_entity_tier?: string;
+  recommended_followups?: string[];
+  sources_used?: string[];
 }
 
 export interface EvalExpectation {

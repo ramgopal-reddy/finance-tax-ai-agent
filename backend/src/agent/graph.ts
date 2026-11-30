@@ -15,8 +15,26 @@ export interface Checkpoint<S> {
   durationMs: number;
 }
 
+/** Adaptive synchronization delay: 2000ms for read-only stages, 3000ms-5000ms after KV/D1/Vectorize writes */
+export function getAdaptiveStageSyncDelay(nodeName: string): number {
+  const clean = nodeName.replace(/\(error\)/g, "");
+  switch (clean) {
+    case "synthesize":
+      return 2000; // Read-only model synthesis
+    case "calculator":
+      return 2500; // Deterministic calculation and state cache
+    case "gatekeeper":
+    case "supervisor":
+    case "researcher":
+    case "auditor":
+    default:
+      return 3000; // Stages committing to KV, D1, or Vectorize
+  }
+}
+
 export interface InvokeHooks<S> {
   onCheckpoint?: (cp: Checkpoint<S>) => void | Promise<void>;
+  enableSyncDelay?: boolean;
 }
 
 export interface GraphState {
@@ -99,7 +117,17 @@ export class StateGraph<S extends GraphState> {
             return { state, steps, haltedByGuard: false };
           }
           steps++;
-          await hooks.onCheckpoint?.({ step: steps, node: current, state, durationMs: Date.now() - t0 });
+          const duration = Date.now() - t0;
+          await hooks.onCheckpoint?.({ step: steps, node: current, state, durationMs: duration });
+
+          // Enforce synchronization delay at stage conclusion (eventual consistency mandate)
+          if (hooks.enableSyncDelay !== false) {
+            const syncDelay = getAdaptiveStageSyncDelay(current);
+            if (syncDelay > 0) {
+              await new Promise((r) => setTimeout(r, syncDelay));
+            }
+          }
+
           const router = conditional.get(current);
           current = router ? router(state) : (edges.get(current) ?? END);
         }

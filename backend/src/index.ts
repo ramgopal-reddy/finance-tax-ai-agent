@@ -5,6 +5,7 @@ import { runEval } from "./eval/runner";
 import { SafeCache } from "./utils/cache";
 import {
   ensureAuthSchema,
+  ensureRedesignedSchema,
   ensureMasterTestUser,
   MASTER_TEST_USER_ID,
   DEFAULT_TEST_EMAIL,
@@ -289,7 +290,12 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
         try {
           writer.write(encoder.encode(`event: stage\ndata: ${JSON.stringify({ step: 0, node: "init", label: "Edge Session Verified", spinner: "Bootstrapping…", verb: "Bootstrapping", glyph: "⚡", stepNumber: "00 / 06" })}\n\n`));
 
-          const result = await stub.runTurn({ message: b.message, fy: b.fy || fy });
+          const result = await stub.runTurn({
+            message: b.message,
+            fy: b.fy || fy,
+            userId: effective.user.id,
+            sessionId: targetSessionId,
+          });
 
           if (result.trace.stages) {
             for (const st of result.trace.stages) {
@@ -319,13 +325,103 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       });
     }
 
-    const result = await stub.runTurn({ message: b.message, fy: b.fy || fy });
+    const result = await stub.runTurn({
+      message: b.message,
+      fy: b.fy || fy,
+      userId: effective.user.id,
+      sessionId: targetSessionId,
+    });
 
     // Deduct tokens and neurons from master test user
     await recordUserDailyUsage(env, masterTestUser.id, result.trace.neurons, result.trace.tokens);
     const updatedUsage = await getUserDailyUsage(env, masterTestUser.id, masterTestUser.daily_neuron_quota, masterTestUser.daily_token_quota);
 
     return json({ ...result, userUsage: updatedUsage });
+  }
+
+  // ------------------------------------------------------------ Redesign: Profile & Task State Endpoints
+  if (path === "/api/profile" && request.method === "GET") {
+    await ensureRedesignedSchema(env);
+    const effective = await getEffectiveUser(request, env);
+    const profile = await env.DB.prepare(
+      `SELECT user_id, session_id, jurisdiction, entity_type, compensation_tier, response_style, profile_json, updated_at FROM user_profiles_v2 WHERE user_id = ?`
+    ).bind(effective.user.id).first<any>();
+
+    if (profile) {
+      let responseStyle = { tone: "professional", verbosity: "comprehensive", formatting: "bulleted_breakdowns" };
+      try {
+        responseStyle = JSON.parse(profile.response_style);
+      } catch {
+        /* fallback */
+      }
+      return json({
+        ok: true,
+        profile: {
+          userId: profile.user_id,
+          jurisdiction: profile.jurisdiction,
+          entityType: profile.entity_type,
+          compensationTier: profile.compensation_tier,
+          responseStyle,
+          updatedAt: profile.updated_at,
+        },
+      });
+    }
+
+    return json({
+      ok: true,
+      profile: {
+        userId: effective.user.id,
+        jurisdiction: "IN",
+        entityType: "Salaried/Package Employee",
+        compensationTier: "10L-20L",
+        responseStyle: { tone: "professional", verbosity: "comprehensive", formatting: "bulleted_breakdowns" },
+        updatedAt: Date.now(),
+      },
+    });
+  }
+
+  if (path === "/api/profile" && request.method === "POST") {
+    await ensureRedesignedSchema(env);
+    const effective = await getEffectiveUser(request, env);
+    const b = await body<{ entityType?: string; compensationTier?: string; responseStyle?: any; jurisdiction?: string }>(request);
+    const entityType = b.entityType || "Salaried/Package Employee";
+    const compensationTier = b.compensationTier || "10L-20L";
+    const jurisdiction = b.jurisdiction || "IN";
+    const styleJson = JSON.stringify(b.responseStyle || { tone: "professional", verbosity: "comprehensive", formatting: "bulleted_breakdowns" });
+    const now = Date.now();
+
+    await env.DB.prepare(
+      `INSERT INTO user_profiles_v2 (user_id, session_id, jurisdiction, entity_type, compensation_tier, response_style, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         jurisdiction = excluded.jurisdiction,
+         entity_type = excluded.entity_type,
+         compensation_tier = excluded.compensation_tier,
+         response_style = excluded.response_style,
+         updated_at = excluded.updated_at`
+    ).bind(effective.user.id, effective.user.id, jurisdiction, entityType, compensationTier, styleJson, now).run();
+
+    return json({ ok: true, message: "Profile updated successfully" });
+  }
+
+  if (path === "/api/task/state" && request.method === "GET") {
+    const effective = await getEffectiveUser(request, env);
+    const sid = url.searchParams.get("session") || effective.user.id;
+    const taskKey = `${effective.user.id}:${sid}`;
+    const kvState = await env.CACHE.get(`ACTIVE_TASK_STATE:${taskKey}`, "json");
+    if (kvState) return json({ ok: true, source: "kv", state: kvState });
+
+    return json({
+      ok: true,
+      source: "default",
+      state: {
+        task_key: taskKey,
+        user_id: effective.user.id,
+        session_id: sid,
+        status: "IDLE",
+        last_updated: Date.now(),
+      },
+    });
   }
 
   if (path === "/api/history" && request.method === "GET") {
@@ -502,6 +598,8 @@ export default {
             "/api/auth/signup",
             "/api/auth/login",
             "/api/auth/me",
+            "/api/profile",
+            "/api/task/state",
             "/api/slabs",
             "/api/status",
           ],

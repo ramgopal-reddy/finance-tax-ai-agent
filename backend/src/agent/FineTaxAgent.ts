@@ -140,6 +140,7 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
 
     const initial: FineTaxState = {
       sessionId,
+      userId: input.userId || "user_default",
       fy,
       jurisdiction: "IN",
       userMessage: message,
@@ -167,6 +168,7 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
     const stages: StageItem[] = [];
     const graph = buildFineTaxGraph(this.env);
     const { state } = await graph.invoke(initial, {
+      enableSyncDelay: this.env.STAGE_SYNC_DELAY_ENABLED !== "false",
       onCheckpoint: (cp) => {
         const nodeKey = cp.node.replace(/\(error\)/g, "");
         const meta = STAGE_META[nodeKey] ?? { label: cp.node, spinner: "Thinking…" };
@@ -240,7 +242,17 @@ export class FineTaxAgent extends Agent<Env, MemoryState> {
     this.pruneCheckpoints();
     await this.persistLongTerm(state, answer, latencyMs, trace, !!input.stateless);
 
-    return { messageId, sessionId, answer, citations: state.citations, trace };
+    return {
+      messageId,
+      sessionId,
+      answer,
+      citations: state.citations,
+      trace,
+      response_text: answer,
+      detected_entity_tier: state.detectedEntityTier || "Salaried/Package Employee",
+      recommended_followups: state.recommendedFollowups || [],
+      sources_used: state.sourcesUsed || state.citations.map((c) => "Sec. " + c),
+    };
   }
 
   async getHistory(limit = 40) {

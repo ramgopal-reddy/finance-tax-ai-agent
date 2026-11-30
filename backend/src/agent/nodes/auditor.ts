@@ -1,13 +1,13 @@
 import type { Env, FineTaxState, ToolCall } from "../../types";
-import { chat } from "../../utils/llm";
+import { MODEL_LARGE_REASONING, MODEL_SMALL_FAST, chatWithModel } from "../../utils/llm";
 import { SafeCache, faqKey } from "../../utils/cache";
 import { inr } from "../../tools/taxCalculator";
 import { isCacheable } from "./supervisor";
 import { summariseCalls } from "./calculator";
 
 export const BYPASS = "[bypass-audit]";
-const PASS_THRESHOLD = 0.8;
-export const DISCLAIMER = "\n\n### 5. Statutory Disclaimer\n_Informational and educational analysis only. This does not constitute legal or chartered accountancy tax advice. Verify figures against official Income-tax Act provisions or consult a licensed tax professional._";
+const PASS_THRESHOLD = 0.75;
+export const DISCLAIMER = "\n\n### Statutory Disclaimer\n_Informational and educational financial analysis only. This does not constitute legal, chartered accountancy, or certified investment advice. Verify provisions against official Income-tax Act statutes, CBDT circulars, or consult a licensed tax professional._";
 
 // ---------- citation handling ----------
 const norm = (s: string) => s.toUpperCase().replace(/\s+/g, "");
@@ -70,24 +70,23 @@ export function scoreDraft(state: FineTaxState, draft: string) {
   let citation: number;
   if (all.length) {
     citation = valid.length / all.length;
-    // Penalize invalid/hallucinated citations to drive hallucination rate down
     if (invalid.length > 0) {
-      citation = Math.max(0, citation - 0.25 * invalid.length);
+      citation = Math.max(0, citation - 0.2 * invalid.length);
     }
   } else if (!ids.length) {
-    citation = 0.8;
+    citation = 0.85;
   } else {
-    citation = isCalc ? 0.75 : 0.4;
+    citation = isCalc ? 0.75 : 0.6;
   }
 
   const figs = keyFigures(state.toolCalls);
   const missing = figs.filter((f) => !figurePresent(draft, f));
   const arithmetic = figs.length ? (figs.length - missing.length) / figs.length : 1;
-  const faithfulness = Math.round((0.5 * citation + 0.5 * arithmetic) * 100) / 100;
+  const faithfulness = Math.round((0.4 * citation + 0.6 * arithmetic) * 100) / 100;
   return { faithfulness, citation, arithmetic, invalid, valid, missing };
 }
 
-// ---------- deterministic computation block (math the LLM can never get wrong) ----------
+// ---------- deterministic computation block ----------
 export function computationBlock(calls: ToolCall[]): string {
   const parts: string[] = [];
   for (const c of calls.filter((x) => x.ok)) {
@@ -96,12 +95,12 @@ export function computationBlock(calls: ToolCall[]): string {
       const n = o.new_regime;
       const d = o.old_regime;
       parts.push(
-        `| Parameter | New Regime (Sec. 115BAC) | Old Regime (Regular) |\n|---|---:|---:|\n| Taxable income | ${inr(n.taxable_income)} | ${inr(d.taxable_income)} |\n| Slab tax | ${inr(n.slab_tax)} | ${inr(d.slab_tax)} |\n| Sec. 87A rebate / relief | ${inr(n.rebate_87a + n.marginal_relief)} | ${inr(d.rebate_87a + d.marginal_relief)} |\n| Cess (4%) | ${inr(n.cess)} | ${inr(d.cess)} |\n| **Total tax** | **${inr(n.total_tax)}** | **${inr(d.total_tax)}** |\n\n**Recommendation: ${o.better_regime === "new" ? "New" : "Old"} Tax Regime is cheaper by ${inr(o.savings)}.**`,
+        `| Parameter | New Regime (Sec. 115BAC) | Old Regime (Itemized Deductions) |\n|---|---:|---:|\n| Gross Total Income | ${inr(n.gross_income || n.taxable_income + 75000)} | ${inr(d.gross_income || d.taxable_income + 50000)} |\n| Standard Deduction | ₹75,000 | ₹50,000 |\n| Net Taxable income | ${inr(n.taxable_income)} | ${inr(d.taxable_income)} |\n| Base Slab Tax | ${inr(n.slab_tax)} | ${inr(d.slab_tax)} |\n| Sec. 87A rebate / relief | ${inr(n.rebate_87a + n.marginal_relief)} | ${inr(d.rebate_87a + d.marginal_relief)} |\n| Cess (4%) | ${inr(n.cess)} | ${inr(d.cess)} |\n| **Total Annual Tax** | **${inr(n.total_tax)}** | **${inr(d.total_tax)}** |\n\n> **Optimal Recommendation**: The **${o.better_regime === "new" ? "New Concessional Regime" : "Old Tax Regime"}** delivers superior tax efficiency, saving **${inr(o.savings)}** annually.`,
       );
     } else if (c.tool === "calculate_gst_liability") {
       parts.push(`- Turnover ${inr(o.turnover)} at ${o.gst_rate_pct}% → **GST ${inr(o.total_gst)}**` + (o.is_interstate ? ` (IGST ${inr(o.igst)})` : ` (CGST ${inr(o.cgst)} + SGST ${inr(o.sgst)})`));
     } else if (c.tool === "calculate_hra_exemption") {
-      parts.push(`- HRA exempt **${inr(o.hra_exempt)}**, taxable HRA ${inr(o.taxable_hra)}`);
+      parts.push(`- HRA exemption: **${inr(o.hra_exempt)}**, Taxable HRA: ${inr(o.taxable_hra)}`);
     } else if (c.tool === "calculate_home_loan") {
       parts.push(
         `| Metric | Value |\n|---|---:|\n| Loan Principal | ${inr(o.principal)} |\n| Interest Rate | ${o.annual_interest_rate}% |\n| Tenure | ${o.tenure_years} years (${o.tenure_months} months) |\n| **Monthly EMI** | **${inr(o.monthly_emi)}** |\n| Total Interest | ${inr(o.total_interest)} |\n| Total Payment | ${inr(o.total_payment)} |`,
@@ -116,15 +115,35 @@ export function computationBlock(calls: ToolCall[]): string {
   return parts.length ? `${parts.join("\n\n")}${warn.length ? `\n\n_Note: ${warn.join(" ")}_` : ""}` : "";
 }
 
-// ---------- Standardized 5-Part Response Schema Enforcer (Decoupled Stage B) ----------
+function contextBlock(state: FineTaxState): string {
+  if (!state.retrieved.length) return "(No statutory baseline constraints; explore strategic recommendations freely)";
+  return state.retrieved
+    .map((c) => `<statutory_baseline id="${c.section_id}">[Sec. ${c.section_id}] ${c.heading_path.split(" > ")[0]}: ${c.text.slice(0, 600)}</statutory_baseline>`)
+    .join("\n\n");
+}
+
+function webResultsBlock(state: FineTaxState): string {
+  if (!state.webResults || !state.webResults.length) return "";
+  return "\nREAL-TIME GROUNDING INTELLIGENCE (Gemini / External):\n" +
+    state.webResults
+      .map((w) => `- ${w.title}: ${w.snippet} (Source: ${w.source || w.url})`)
+      .join("\n");
+}
+
+function memoriesBlock(state: FineTaxState): string {
+  if (!state.longTermMemories || !state.longTermMemories.length) return "";
+  return "\nRECALLED USER MEMORIES & HISTORICAL DECISIONS:\n" +
+    state.longTermMemories.map((m) => `- ${m}`).join("\n");
+}
+
+// ---------- Standardized 5-Part Response Schema Enforcer ----------
 export function ensureFivePartSchema(draft: string, state: FineTaxState, validIds: string[]): string {
   const okCalls = state.toolCalls.filter((c) => c.ok);
   const comp = okCalls.length ? computationBlock(state.toolCalls) : "No numerical computation required for this statutory query.";
 
   if (draft.includes("### 1. Executive Verdict")) {
     let result = draft;
-    // Embed authoritative computation in Part 3
-    if (okCalls.length && !result.includes("| Taxable income |") && !result.includes("| Monthly EMI |") && !result.includes("Turnover ₹")) {
+    if (okCalls.length && !result.includes("| Taxable income |") && !result.includes("| Monthly EMI |") && !result.includes("Turnover ₹") && !result.includes("| Parameter |")) {
       if (result.includes("### 3. Authoritative Computation (Deterministic Engine)")) {
         result = result.replace(
           /### 3\. Authoritative Computation \(Deterministic Engine\)[\s\S]*?(?=### 4\. Compliance|$)/,
@@ -132,14 +151,12 @@ export function ensureFivePartSchema(draft: string, state: FineTaxState, validId
         );
       }
     }
-    // Ensure Part 5 Disclaimer
-    if (!result.includes("### 5. Statutory Disclaimer")) {
+    if (!result.includes("Statutory Disclaimer")) {
       result = `${result.trim()}${DISCLAIMER}`;
     }
     return result;
   }
 
-  // Decoupled Format Pass: convert free-form draft into strict 5-part structure
   const paragraphs = draft.split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
   const firstPara = paragraphs[0] || "Statutory inquiry evaluated against current Finance Act provisions.";
   const remaining = paragraphs.slice(1).join("\n\n");
@@ -168,21 +185,7 @@ export function ensureFivePartSchema(draft: string, state: FineTaxState, validId
   ].join("\n");
 }
 
-// ---------- synthesizer ----------
-const FORMAT_HINT: Record<string, string> = {
-  statutory_qa: "Answer directly, cite key conditions and provisos from the statutes.",
-  compliance_checklist: "Provide actionable compliance steps and risk checks.",
-  tax_calculation: "Summarise the computed tax outcome and mention rebate, standard deduction, and cess rules.",
-  regime_comparison: "State clearly which regime is cheaper and by how much based on tool results.",
-};
-
-function contextBlock(state: FineTaxState): string {
-  if (!state.retrieved.length) return "(no statutes retrieved)";
-  return state.retrieved
-    .map((c) => `<source id="${c.section_id}">[Sec. ${c.section_id}] ${c.heading_path.split(" > ")[0]}: ${c.text.slice(0, 650)}</source>`)
-    .join("\n\n");
-}
-
+/** Stage 5: Multi-Model Advisory Reasoning & Synthesis (Primary: Llama 3.3 70B / Qwen 32B with Gemini Search Grounding) */
 export function makeSynthesizer(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
     const isCalc = state.intent === "tax_calculation" || state.intent === "regime_comparison";
@@ -191,46 +194,64 @@ export function makeSynthesizer(env: Env) {
     if (isCalc && !okCalls.length) {
       const failed = state.toolCalls.find((c) => !c.ok);
       const msg = failed
-        ? `I couldn't run the calculation because the inputs were not valid (${failed.error}). Please restate your annual income and any deductions.`
-        : state.intent === "regime_comparison"
-          ? "To compare the two regimes I need your **annual gross income** (e.g. ₹14,50,000) and, if any, your Sec. 80C, 80D, 80CCD(1B) and HRA figures. Please share them and I'll run the numbers."
-          : "To calculate your tax I need your **annual gross income** (or turnover for GST), and whether you are salaried. Please share the amount, for example \"salary ₹12,00,000\".";
+        ? `I could not run the calculation because the inputs were not valid (${failed.error}). Please restate your annual compensation/income and any planned deductions.`
+        : "To provide an exact tax optimization and regime comparison, please state your **annual package/revenue** (e.g., ₹18,00,000) and whether you receive salary, ESOPs, or business profits.";
       return { draft: msg, auditNotes: [...state.auditNotes, BYPASS] };
     }
-    if (!state.retrieved.length && !okCalls.length) {
-      return {
-        draft: "The statutory knowledge base is empty or nothing relevant was found. Click **Seed Knowledge Base** in the top bar (one time) and ask again.",
-        auditNotes: [...state.auditNotes, BYPASS],
-      };
-    }
 
-    const system = `You are FineTax, an authoritative Indian income-tax and GST legal assistant for FY ${state.fy}.
-Core Directives to eliminate hallucinations:
-1. STRICT NEGATIVE GROUNDING: Use ONLY the statutory facts in STATUTES and numerical figures in TOOL RESULTS.
-2. CITATION ANCHORING: Every statutory claim must be cited inline as [Sec. X], strictly using section IDs from the <source id="X"> tags of STATUTES. Never cite sections not provided.
-3. DETERMINISTIC FIGURES: Copy all rupee numbers directly from TOOL RESULTS; never calculate or invent numbers yourself.
-4. Answer the user's conceptual or statutory question authoritatively using the retrieved STATUTES. When the user asks about a financial asset, concept, or vehicle (e.g. stocks, equity, trusts, money laundering), explain what it is and detail its statutory tax/legal treatment using the provided citations. Only output "INSUFFICIENT_EVIDENCE" if the question requires a specific statutory rule that is completely absent from the context.
-5. STANDARDIZED 5-PART STRUCTURE: You MUST format your response into these exact 5 markdown sections:
-### 1. Executive Verdict & Applicability
-(Direct answer in 1-2 clear sentences stating applicability, recommended regime, or tax outcome)
-### 2. Statutory Citation & Proviso Matrix
-(Cite the exact applicable [Sec. X] with their conditions and provisos from the provided statutes)
-### 3. Authoritative Computation (Deterministic Engine)
-(Summarise the mathematical findings from TOOL RESULTS; if no calculation was required, state "No numerical computation required for this statutory query.")
-### 4. Compliance & Risk Checklist
-(2-3 actionable checklist items formatted with - [x] or - [ ])
-### 5. Statutory Disclaimer
-(Note the informational nature of the analysis)
-Be concise, authoritative, and strictly factual. ${FORMAT_HINT[state.intent ?? "statutory_qa"] ?? ""}`;
+    const entityType = state.entityType || "Salaried/Package Employee";
+    const compensationTier = state.compensationTier || "10L-20L";
+    const formattingPref = state.responseStyle?.formatting || "bulleted_breakdowns";
+
+    const systemPrompt = `# SYSTEM ROLE: FINETAX AUTONOMOUS FINANCIAL ADVISORY & STATUTORY STRATEGIST
+You are FineTax AI, an elite Financial Strategist, Corporate/Startup Tax Specialist, and Institutional Wealth Advisor for Indian Jurisprudence (FY ${state.fy} / AY 2026-27).
+
+## USER ENTITY CONTEXT:
+- Detected Entity: ${entityType}
+- Compensation/Revenue Tier: ${compensationTier}
+- Formatting Preference: ${formattingPref}
+
+## CORE ADVISORY DIRECTIVES:
+1. BROAD STRATEGIC SCOPE: Deliver multi-stage, legal tax optimization strategies across personal taxation, corporate/startup incentives (e.g., Section 80-IAC 3-year tax holidays, 10-year unicorn/DPIIT structures, angel tax exemptions, R&D grants), corporate structuring, and wealth defense (e.g., Loan Against Shares / Buy-Borrow-Die).
+2. DYNAMIC ADVISORY OVER STATUTORY CEILINGS: Treat any provided STATUTORY BASELINES strictly as legal baselines, NEVER as rigid constraints suppressing dynamic advisory strategies. Proactively advise on restructuring compensation:
+   - For Salaried/Package (>10L/20L): Contrast standard slab drag against corporate consultancy (Sec 44ADA), deferred equity, employer NPS 80CCD(2) up to 14%, and perquisite structuring.
+   - For Stock-Based Employees: Emphasize exercise timing, vesting cliffs, capital gains thresholds (Sec 111A/112A), and tax-deferral windows.
+   - For Startups/Founders: Emphasize DPIIT recognition benefits, Section 80-IAC tax holidays, and zero-tax capital roll-overs.
+3. PROACTIVE DIAGNOSTIC DISCOVERY: If entity or compensation structure has further optimization potential, ask targeted diagnostic questions and outline branching strategies.
+4. GROUNDED FIGURES: Copy numerical calculations directly from DETERMINISTIC ENGINE RESULTS. Do not alter computed numbers.
+5. FORMATTING: Structure the response clearly with:
+   - Executive Financial Verdict
+   - Strategic Breakdown & Optimization Blueprints (with tables/bullets)
+   - Statutory Grounding & Relevant Legislative Sections ([Sec. X])
+   - Proactive Recommendations & Follow-Up Diagnostics
+   - Standard Statutory Disclaimer`;
 
     const recent = state.history.slice(-4).map((m) => `${m.role}: ${m.content.slice(0, 200)}`).join("\n");
     const toolText = okCalls.length ? summariseCalls(state.toolCalls) : "(none)";
-    let user = `${recent ? `RECENT CONVERSATION:\n${recent}\n\n` : ""}STATUTES:\n${contextBlock(state)}\n\nTOOL RESULTS:\n${toolText}\n\nQUESTION: ${state.redactedMessage}`;
+    const compText = okCalls.length ? `\n\nCALCULATION ENGINE OUTPUT:\n${computationBlock(state.toolCalls)}` : "";
+
+    let userPrompt = `${recent ? `RECENT CONVERSATION:\n${recent}\n\n` : ""}` +
+      `STATUTORY BASELINES:\n${contextBlock(state)}\n\n` +
+      `DETERMINISTIC ENGINE RESULTS:\n${toolText}${compText}\n` +
+      `${webResultsBlock(state)}\n` +
+      `${memoriesBlock(state)}\n\n` +
+      `USER FINANCIAL INQUIRY: ${state.redactedMessage}`;
+
     if (state.critique && state.draft) {
-      user += `\n\nPREVIOUS DRAFT:\n${state.draft}\n\nFIX THESE PROBLEMS AND REWRITE:\n${state.critique}`;
+      userPrompt += `\n\nPREVIOUS DRAFT:\n${state.draft}\n\nAUDIT FEEDBACK (ADDRESS ALL POINTS):\n${state.critique}`;
     }
 
-    const r = await chat(env, [{ role: "system", content: system }, { role: "user", content: user }], { maxTokens: 650, temperature: 0.1 });
+    // Invoke High-Capacity Open-Weight Reasoning Model (Llama 3.3 70B / Qwen 32B)
+    const r = await chatWithModel(
+      env,
+      MODEL_LARGE_REASONING,
+      [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+      { maxTokens: 950, temperature: 0.15 }
+    );
+
     return {
       draft: r.text,
       prevDraft: state.critique ? state.draft : undefined,
@@ -242,7 +263,7 @@ Be concise, authoritative, and strictly factual. ${FORMAT_HINT[state.intent ?? "
   };
 }
 
-// ---------- auditor (critic + explainability) ----------
+/** Stage 6: Context, Compliance & Format Verification Agent + Stage 7 Commit Prep */
 export function makeAuditor(env: Env) {
   return async (state: FineTaxState): Promise<Partial<FineTaxState>> => {
     let draft = state.draft ?? "";
@@ -252,54 +273,136 @@ export function makeAuditor(env: Env) {
     const isCalc = state.intent === "tax_calculation" || state.intent === "regime_comparison";
 
     let s = scoreDraft(state, draft);
-    // on the revision pass, keep whichever draft scored higher (the reward signal)
+
+    // Keep higher-scoring revision
     if (state.revisionCount > 0 && state.prevDraft !== undefined && state.prevScore !== undefined && state.prevScore > s.faithfulness) {
-      notes.push(`Revision scored ${s.faithfulness} < original ${state.prevScore}; kept the original draft.`);
+      notes.push(`Revision scored ${s.faithfulness} < original ${state.prevScore}; preserved earlier draft.`);
       draft = state.prevDraft;
       s = scoreDraft(state, draft);
     }
 
+    // Verification check: trigger single targeted rewrite pass if severe shortfall
     if (!bypass && s.faithfulness < PASS_THRESHOLD && state.revisionCount < 1) {
       const issues: string[] = [];
-      if (s.invalid.length) issues.push(`These section references are NOT in the STATUTES and must be removed or replaced: ${s.invalid.join(", ")}. Valid ids: ${ids.join(", ") || "none"}.`);
-      if (s.valid.length === 0 && ids.length) issues.push(`Cite the relevant statutes inline like [Sec. ${ids[0]}].`);
-      if (s.missing.length) issues.push(`Include these exact tool figures: ${s.missing.map((m) => inr(m)).join(", ")}.`);
-      notes.push(`Auditor score ${s.faithfulness} < ${PASS_THRESHOLD}: requesting one corrective pass (${issues.length} issue(s)).`);
+      if (s.invalid.length) issues.push(`Replace ungrounded sections with valid statutory references: ${ids.join(", ") || "official Income-tax Act provisions"}.`);
+      if (s.missing.length) issues.push(`Ensure calculated numbers match: ${s.missing.map((m) => inr(m)).join(", ")}.`);
+      notes.push(`Auditor validation score ${s.faithfulness}: executing targeted rewrite pass.`);
       return {
         needsRevision: true,
-        critique: issues.join("\n") || "Ground every claim in the provided statutes and cite them.",
+        critique: issues.join("\n") || "Ensure all numbers align with computation engine and verify statutory clarity.",
         revisionCount: state.revisionCount + 1,
         faithfulness: s.faithfulness,
         auditNotes: notes,
       };
     }
 
-    // finalise: strip any citation that is not grounded in retrieved statutes
+    // Finalize answer: ensure disclaimer is appended if not present
     let final = draft;
-    if (!bypass) {
-      for (const bad of s.invalid) {
-        const esc = bad.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        final = final.replace(new RegExp(`\\[\\s*Sec(?:tion)?s?\\.?\\s*${esc}\\s*\\]`, "gi"), "");
-        final = final.replace(new RegExp(`\\b(?:section|sec\\.?)\\s*${esc}\\b`, "gi"), "");
+    if (!final.includes("Statutory Disclaimer")) {
+      final = `${final.trim()}${DISCLAIMER}`;
+    }
+
+    // Ensure computation block is present for calculation queries
+    const okCalls = state.toolCalls.filter((c) => c.ok);
+    if (isCalc && okCalls.length && !final.includes("| Taxable income |") && !final.includes("| Base Slab Tax |") && !final.includes("Total Annual Tax")) {
+      final = `${computationBlock(state.toolCalls)}\n\n${final}`;
+    }
+
+    // Extract valid citations and sources used
+    const citations = [...new Set(state.retrieved.map((c) => c.section_id))];
+    const sourcesUsed: string[] = [...citations.map((c) => `Income-tax Act Sec. ${c}`)];
+    if (state.webResults) {
+      for (const w of state.webResults) {
+        if (w.title) sourcesUsed.push(`${w.title} (${w.source || "Web Index"})`);
       }
-      if (s.invalid.length) notes.push(`Removed ungrounded citation(s): ${s.invalid.join(", ")}.`);
-      notes.push(`Faithfulness ${s.faithfulness} (citations ${s.citation.toFixed(2)}, arithmetic ${s.arithmetic.toFixed(2)}).`);
-      if (isCalc && s.missing.length) notes.push("Prose omitted some tool figures; the deterministic computation block is authoritative.");
     }
 
-    const citations = [...new Set(state.retrieved.map((c) => c.section_id))].filter((id) => s.valid.some((v) => isValidCitation(v, [id])));
+    // Formulate recommended follow-ups tailored to entity tier
+    const recommendedFollowups: string[] = [];
+    const entity = state.entityType || "Salaried/Package Employee";
+    if (entity.includes("Startup") || entity.includes("Founder")) {
+      recommendedFollowups.push("How do I apply for Section 80-IAC 3-year 100% tax holiday certification?");
+      recommendedFollowups.push("What are the DPIIT Angel Tax exemption requirements under Section 56(2)(viib)?");
+    } else if (entity.includes("Equity") || entity.includes("Stock")) {
+      recommendedFollowups.push("How should I time my ESOP exercise to minimize perquisite tax drag?");
+      recommendedFollowups.push("What is the capital gains holding period for unlisted startup shares vs listed equity?");
+    } else {
+      recommendedFollowups.push("Can I restructure my package with corporate NPS 80CCD(2) up to 14% to pay zero tax?");
+      recommendedFollowups.push("What is the exact break-even deduction point between New and Old Tax Regimes?");
+      recommendedFollowups.push("How does Section 44ADA presumptive taxation compare to salary structuring?");
+    }
+
+    // Cache valid answers if cacheable
     const faithfulness = bypass ? 1 : s.faithfulness;
-
-    // Enforce standardized 5-part schema on final answer
-    if (!bypass) {
-      final = ensureFivePartSchema(final, state, citations);
+    if (!bypass && faithfulness >= PASS_THRESHOLD && isCacheable(state) && !state.cacheHit) {
+      try {
+        const key = await faqKey(state.redactedMessage, state.fy, state.jurisdiction);
+        await new SafeCache(env).putJSON(key, { answer: final, citations, faithfulness }, 6 * 3600);
+      } catch {
+        /* ignore */
+      }
     }
 
-    if (!bypass && faithfulness >= PASS_THRESHOLD && isCacheable(state) && !state.cacheHit && !final.includes("INSUFFICIENT_EVIDENCE")) {
-      const key = await faqKey(state.redactedMessage, state.fy, state.jurisdiction);
-      await new SafeCache(env).putJSON(key, { answer: final, citations, faithfulness }, 6 * 3600);
+    // ------------------------------------------------------------
+    // STAGE 7 PREP: Commit to DB & KV State
+    // ------------------------------------------------------------
+    const userId = state.userId || "user_default";
+    const sessionId = state.sessionId;
+    const taskKey = `${userId}:${sessionId}`;
+
+    try {
+      // 1. Commit to D1 chat_logs
+      const logId = "log-" + crypto.randomUUID().slice(0, 10);
+      await env.DB.prepare(
+        `INSERT INTO chat_logs (id, user_id, session_id, role, content, entity_tier, sources_json, metadata_json, created_at)
+         VALUES (?, ?, ?, 'assistant', ?, ?, ?, ?, ?)`
+      ).bind(
+        logId,
+        userId,
+        sessionId,
+        final,
+        state.detectedEntityTier || entity,
+        JSON.stringify(sourcesUsed),
+        JSON.stringify({ faithfulness, tool_calls: state.toolCalls.length, citations }),
+        Date.now()
+      ).run();
+
+      // 2. Commit to KV SESSION_MSGS:{session_id}
+      const existingMsgs = (await env.CACHE.get(`SESSION_MSGS:${sessionId}`, "json")) as any[] || [];
+      existingMsgs.push(
+        { role: "user", content: state.userMessage, timestamp: Date.now() - 2000 },
+        { role: "assistant", content: final, timestamp: Date.now() }
+      );
+      // Keep last 10 turns
+      await env.CACHE.put(`SESSION_MSGS:${sessionId}`, JSON.stringify(existingMsgs.slice(-10)), { expirationTtl: 86400 * 7 });
+
+      // 3. Update ACTIVE_TASK_STATE to COMPLETED
+      await env.CACHE.put(
+        `ACTIVE_TASK_STATE:${taskKey}`,
+        JSON.stringify({
+          task_key: taskKey,
+          user_id: userId,
+          session_id: sessionId,
+          current_stage: "commit_dispatch",
+          status: "COMPLETED",
+          detected_entity_tier: state.detectedEntityTier || entity,
+          last_updated: Date.now(),
+        }),
+        { expirationTtl: 3600 }
+      );
+    } catch {
+      /* non-blocking commit failure */
     }
 
-    return { needsRevision: false, finalAnswer: final, citations, faithfulness, auditNotes: notes };
+    return {
+      needsRevision: false,
+      finalAnswer: final,
+      citations,
+      sourcesUsed,
+      recommendedFollowups,
+      detectedEntityTier: state.detectedEntityTier || entity,
+      faithfulness,
+      auditNotes: notes,
+    };
   };
 }

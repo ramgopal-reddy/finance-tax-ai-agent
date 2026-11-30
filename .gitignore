@@ -9,6 +9,7 @@ researchPaper_contain/
 
 # Root scratch and temporary documentation files
 arch-simulation.html
+BACKEND_REDESIGN_CHANGES_AND_FRONTEND_GUIDE.md
 FRONTEND_BUILD_PROMPT_GUIDE.txt
 performance_report.html
 ScenariosToSelect.txt

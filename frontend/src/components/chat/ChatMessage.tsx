@@ -209,10 +209,40 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
           isBlocked ? "border-amber-500/30 bg-amber-950/15" : ""
         }`}
       >
+        {/* Detected Entity Tier Badge */}
+        {message.detected_entity_tier && (
+          <div className="mb-2.5 flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-cyan-950/60 border border-cyan-500/30 text-cyan-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+              <span>{message.detected_entity_tier}</span>
+            </span>
+          </div>
+        )}
+
         {isBlocked && trace?.blockCategory === "out_of_domain_scope" ? (
           <ScopeNotice onSelectPrompt={onSelectPrompt} />
         ) : (
           <div>{renderMarkdown(content)}</div>
+        )}
+
+        {/* Recommended Proactive Follow-ups */}
+        {message.recommended_followups && message.recommended_followups.length > 0 && (
+          <div className="mt-3.5 pt-2.5 border-t border-white/[0.08]">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400/80 mb-1.5 flex items-center gap-1">
+              <span>Recommended Follow-ups</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {message.recommended_followups.map((q, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => onSelectPrompt(q)}
+                  className="text-left text-[11px] px-2.5 py-1 rounded-lg border border-white/10 hover:border-cyan-500/50 hover:bg-cyan-500/10 text-zinc-300 hover:text-white transition-all"
+                >
+                  ↳ {q}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Web Search Sources Card */}

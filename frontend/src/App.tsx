@@ -176,9 +176,12 @@ export const App: React.FC = () => {
         const assistantMsg: ChatMessageType = {
           id: result.messageId || "asst-" + Date.now(),
           role: "assistant",
-          content: result.answer,
+          content: result.response_text || result.answer,
           trace: result.trace,
           citations: result.citations,
+          detected_entity_tier: result.detected_entity_tier,
+          recommended_followups: result.recommended_followups,
+          sources_used: result.sources_used,
           timestamp: Date.now(),
         };
         setMessages((prev) => [...prev, assistantMsg]);

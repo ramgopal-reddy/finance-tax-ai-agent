@@ -245,6 +245,29 @@ ${toolList}`;
 
     const failed = calls.filter((c) => !c.ok);
     if (failed.length) notes.push(...failed.map((c) => `Tool ${c.tool} rejected input: ${c.error}`));
+
+    // Update ACTIVE_TASK_STATE in KV
+    const userId = state.userId || "user_default";
+    const taskKey = `${userId}:${state.sessionId}`;
+    try {
+      await env.CACHE.put(
+        `ACTIVE_TASK_STATE:${taskKey}`,
+        JSON.stringify({
+          task_key: taskKey,
+          user_id: userId,
+          session_id: state.sessionId,
+          current_stage: "calculator",
+          status: "IN_PROGRESS",
+          tool_calls_count: calls.length,
+          extracted_gross: extracted.gross_income,
+          last_updated: Date.now(),
+        }),
+        { expirationTtl: 3600 }
+      );
+    } catch {
+      /* ignore */
+    }
+
     return { extracted, toolCalls: calls, neurons, tokens, llmCalls, auditNotes: [...state.auditNotes, ...notes] };
   };
 }
