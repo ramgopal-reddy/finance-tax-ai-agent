@@ -96,6 +96,7 @@ export const App: React.FC = () => {
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isRecentModalOpen, setIsRecentModalOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
   // Sync theme class to document element
   useEffect(() => {
@@ -357,10 +358,15 @@ export const App: React.FC = () => {
     }
   };
 
-  // Auth controls
+  // Auth controls (confirm modal before logging out)
   const handleLogout = () => {
+    setIsLogoutConfirmOpen(true);
+  };
+
+  const confirmLogout = () => {
     setUser(null);
     localStorage.removeItem("finetax_user");
+    setIsLogoutConfirmOpen(false);
     setActiveView("landing");
   };
 
@@ -516,6 +522,40 @@ export const App: React.FC = () => {
           setActiveView("workspace");
         }}
       />
+
+      {/* Logout Confirmation Modal */}
+      {isLogoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+          onClick={() => setIsLogoutConfirmOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl glass-card-sheer bg-zinc-950/90 border border-white/[0.12] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 className="font-sans text-sm font-semibold text-white">Confirm Logout</h3>
+              <p className="font-sans text-xs text-zinc-400 leading-relaxed">
+                Are you sure you want to sign out of <span className="text-zinc-200 font-medium">{user?.email || "your account"}</span>? Your saved chat URLs remain accessible when you sign back in.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                onClick={() => setIsLogoutConfirmOpen(false)}
+                className="px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs font-sans text-zinc-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmLogout}
+                className="px-3.5 py-1.5 rounded-xl bg-red-500/80 hover:bg-red-500 text-xs font-sans font-medium text-white transition-colors shadow-sm"
+              >
+                Log Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
