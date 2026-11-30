@@ -20,18 +20,12 @@
 
 <br />
 
-<!-- Action CTA Buttons -->
+<!-- Action CTA Buttons (Vector SVG Icons via Shields.io) -->
 <a href="https://finance-tax-ai-agent.pages.dev/">
-  <img src="https://img.shields.io/badge/%F0%9F%9A%80%20Launch%20Live%20App-finance--tax--ai--agent.pages.dev-4F46E5?style=for-the-badge" alt="Launch Live App" />
-</a>
-<a href="https://finetax.redabothularamgopalreddy.workers.dev/api/health">
-  <img src="https://img.shields.io/badge/%E2%9A%A1%20Edge%20API%20Health-Cloudflare%20Worker-0EA5E9?style=for-the-badge" alt="Edge API Health" />
-</a>
-<a href="./researchPaper_contain/output_6/IEEE_Paper.pdf">
-  <img src="https://img.shields.io/badge/%F0%9F%93%84%20IEEE%20Research%20Paper-6--Page%20PDF-10B981?style=for-the-badge" alt="IEEE Research Paper" />
+  <img src="https://img.shields.io/badge/Launch%20Live%20App-finance--tax--ai--agent.pages.dev-4F46E5?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Launch Live App" />
 </a>
 <a href="./benchmark/BENCHMARK_SCORECARD.md">
-  <img src="https://img.shields.io/badge/%F0%9F%93%8A%20Benchmark%20Scorecard-100%25%20Faithfulness-F59E0B?style=for-the-badge" alt="Benchmark Scorecard" />
+  <img src="https://img.shields.io/badge/Benchmark%20Scorecard-100%25%20Faithfulness-10B981?style=for-the-badge&logo=checkmarx&logoColor=white" alt="Benchmark Scorecard" />
 </a>
 
 </div>
@@ -82,8 +76,7 @@ flowchart TD
 TaxAI/
 ├── backend/                 # Cloudflare Worker + Durable Object (FineTaxAgent) + D1/KV + Deterministic Engines
 ├── frontend/                # React 18 + Vite + Tailwind + Three.js WebGL Cockpit / Filing & Startup Terminal
-├── benchmark/               # 48-case automated RAGAS/AgentBench/AEM evaluation suite
-└── researchPaper_contain/   # IEEE LaTeX paper sources, project.json generator & PDF build runner
+└── benchmark/               # 48-case automated RAGAS/AgentBench/AEM evaluation suite
 ```
 
 ---
@@ -110,16 +103,9 @@ npm run dev     # Starts Vite on http://localhost:5173
 
 **Frontend `.env` Variables:**
 ```env
-VITE_API_BASE_URL=https://finetax.redabothularamgopalreddy.workers.dev
+VITE_API_BASE_URL=https://<your-worker-subdomain>.workers.dev
 VITE_API_SECRET=your_api_secret_here
 VITE_ALLOW_TEXT_COPY=true
-```
-
-### 3. IEEE Research Paper Build
-```bash
-cd researchPaper_contain
-python generate_project_json.py
-python build_ieee_paper.py --pdf
 ```
 
 </details>

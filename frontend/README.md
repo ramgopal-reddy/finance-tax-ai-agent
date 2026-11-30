@@ -6,7 +6,7 @@ Built with **Vite 6 + React 18/19 + TypeScript + Tailwind CSS + HTML5 Canvas2D +
 
 ---
 
-## 🚀 Key Features
+## Key Features
 
 ### 1. 5 AI Holographic Personas (`HoloAvatar.tsx`)
 - **Jarvis Arc-Core** (Obsidian navy `#030712`, electric cyan `#00f0ff`, Stark gold `#fbbf24`, rotating 3-ring gyroscopes).
@@ -51,7 +51,7 @@ Built with **Vite 6 + React 18/19 + TypeScript + Tailwind CSS + HTML5 Canvas2D +
 
 ---
 
-## 🛠️ Getting Started
+## Getting Started
 
 ### 1. Install Dependencies
 ```bash
