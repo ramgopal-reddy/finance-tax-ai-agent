@@ -262,12 +262,13 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   if ((path === "/api/chat" || path === "/api/chat/stream" || chatPathMatch) && request.method === "POST") {
     const masterTestUser = await ensureMasterTestUser(env);
     const effective = await getEffectiveUser(request, env);
+    const quotaUser = effective.user || masterTestUser;
 
-    // All token and neuron quotas are cut from the single master test user
-    const userUsage = await getUserDailyUsage(env, masterTestUser.id, masterTestUser.daily_neuron_quota, masterTestUser.daily_token_quota);
+    // Enforce quota against the authenticated user's D1 daily_neuron_quota
+    const userUsage = await getUserDailyUsage(env, quotaUser.id, quotaUser.daily_neuron_quota, quotaUser.daily_token_quota);
     if (userUsage.remainingNeurons <= 0 || userUsage.remainingTokens <= 0) {
       return json({
-        error: `Daily test user quota exceeded (Limit: ${masterTestUser.daily_neuron_quota} Neurons / ${masterTestUser.daily_token_quota} tokens). Quota resets at 00:00 UTC.`,
+        error: `Daily user quota exceeded (Limit: ${quotaUser.daily_neuron_quota} Neurons / ${quotaUser.daily_token_quota} tokens). Quota resets at 00:00 UTC.`,
         code: "user_quota_exceeded",
         usage: userUsage,
       }, 429);

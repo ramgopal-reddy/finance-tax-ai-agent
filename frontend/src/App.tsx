@@ -209,6 +209,25 @@ export const App: React.FC = () => {
     }
   }, [user, activeView]);
 
+  // Sync live user quota & daily usage from /api/auth/me on mount / token change
+  useEffect(() => {
+    if (!user?.token) return;
+    let cancelled = false;
+    ApiService.getMe(user.token).then((me) => {
+      if (cancelled || !me?.ok || !me.user) return;
+      const liveLimit = me.user.quota?.daily_neurons ?? user.neuronsLimit;
+      const liveUsed = Math.round((me.usage?.neuronsToday ?? user.neuronsUsed) * 100) / 100;
+      if (liveLimit !== user.neuronsLimit || liveUsed !== user.neuronsUsed) {
+        const updated = { ...user, neuronsLimit: liveLimit, neuronsUsed: liveUsed };
+        setUser(updated);
+        localStorage.setItem("finetax_user", JSON.stringify(updated));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.token]);
+
   // Send message
   const handleSendMessage = async (text: string, overrideSessionId?: string) => {
     if (!text.trim() || isThinking) return;

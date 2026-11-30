@@ -24,42 +24,42 @@ interface LandingPageProps {
 }
 
 const PIPELINE_STAGES = [
-  { step: "01", name: "Gatekeeper Shield", desc: "Client-side PAN, Aadhaar & phone cryptographic masking." },
-  { step: "02", name: "Intent Router", desc: "Classifies tax, salary, corporate, or wealth queries." },
-  { step: "03", name: "Hybrid RAG", desc: "Dense + BM25 + RRF retrieval over Income-tax Act clauses." },
-  { step: "04", name: "Deterministic Engine", desc: "Zero-hallucination slab, rebate & cess arithmetic." },
-  { step: "05", name: "Fiduciary Synthesis", desc: "Generates clear Old vs New comparison tables." },
-  { step: "06", name: "Compliance Auditor", desc: "Verifies faithfulness against cited statutory sections." },
+  { step: "01", name: "Gatekeeper Shield", desc: "Zero-leakage PAN/IFSC format check + local PII cryptographic masking." },
+  { step: "02", name: "Dual-Tier Supervisor", desc: "Session Filing/Startup context binding + D1/KV memory extraction." },
+  { step: "03", name: "Hybrid RAG + Gemini", desc: "384-dim BGE + FTS5 BM25 RRF retrieval + live Gemini Search Grounding." },
+  { step: "04", name: "Deterministic Engine", desc: "AY 2026-27 New Regime, Marginal Relief, Cap Gains, AIS & 80-IAC math." },
+  { step: "05", name: "Fiduciary Synthesis", desc: "Streams real-time DO SSE stages & renders ITR/Startup cards." },
+  { step: "06", name: "Compliance Auditor", desc: "Verifies citation faithfulness & extracts contextual follow-ups." },
 ];
 
 const TAX_TECHNIQUES = [
   {
     section: "115BAC",
-    title: "New vs Old Regime Break-Even",
-    badge: "Default Regime",
+    title: "AY 2026-27 New Tax Regime",
+    badge: "0% to 30% Slabs",
     summary:
-      "Evaluate whether the ₹75,000 standard deduction and lower concessional slabs under Sec. 115BAC beat itemized deductions.",
+      "Updated 7-slab architecture (0-4L Nil, 4-8L 5%, 8-12L 10%, up to >24L 30%) with ₹75,000 standard deduction and exact INR line-item math.",
   },
   {
     section: "87A",
-    title: "Zero-Tax Rebate Optimization",
-    badge: "Up to ₹7.75L Gross",
+    title: "₹12L Zero-Tax & Marginal Relief",
+    badge: "Up to ₹12.75L Salaried",
     summary:
-      "Salaried taxpayers with taxable income up to ₹7,00,000 pay zero income tax via 100% Section 87A rebate.",
+      "Resident individuals with normal taxable income up to ₹12,00,000 pay zero tax via Sec. 87A rebate, plus automatic Marginal Relief above ₹12L.",
   },
   {
-    section: "80C",
-    title: "Chapter VI-A & NPS Stacking",
-    badge: "₹1.5L + ₹50k NPS",
+    section: "80-IAC",
+    title: "Startup & Founder Tax Shield",
+    badge: "100% 3-Yr Holiday",
     summary:
-      "Combine ELSS, EPF/PPF under Sec. 80C with an additional ₹50,000 Tier-1 NPS boost under Sec. 80CCD(1B).",
+      "DPIIT-recognized startups unlock 3-year 100% profit exemption (80-IAC), 100% R&D deduction (35(2AB)), 40% tech depreciation, and ESOP deferral.",
   },
   {
-    section: "10(13A)",
-    title: "HRA & Corporate Perquisites",
-    badge: "50% Metro Cap",
+    section: "112A",
+    title: "Capital Gains & AIS Filing",
+    badge: "ITR-1 / ITR-2 / ITR-4",
     summary:
-      "Structure basic salary, HRA rent receipts, and employer NPS 80CCD(2) to legally reduce taxable CTC.",
+      "Automated Form 16 vs AIS reconciliation, SFT threshold alerts, 20% STCG (111A) / 12.5% LTCG (112A above ₹1.25L), and instant ITR form selection.",
   },
 ];
 
@@ -109,8 +109,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Precision Tax Optimization & Statutory Intelligence Powered by Multi-Agent AI
               </h1>
               <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                Built for salaried professionals, founders, and finance teams. Compare Old vs New tax regimes,
-                maximize Chapter VI-A savings, and inspect verified Income-tax Act clauses with built-in PII cryptography.
+                Built for AY 2026-27 Individual Tax Filing (Updated New Regime), Startup Founders, and Finance Teams.
+                Reconcile Form 16 vs AIS, enter exact arbitrary figures, optimize 80-IAC/R&D shields, and stream
+                verified statutory citations with built-in zero-leakage PII cryptography.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -153,8 +154,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
                 <div className="text-[10px] text-zinc-400 font-sans">Daily Quota</div>
-                <div className="text-sm font-semibold text-white mt-0.5">500 Neurons</div>
-                <div className="text-[10px] text-[var(--color-primary)]">Free on Sign-In</div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {(user?.neuronsLimit ?? 8000).toLocaleString("en-IN")} Neurons
+                </div>
+                <div className="text-[10px] text-[var(--color-primary)]">
+                  {user ? "Active Account Quota" : "Free on Sign-In"}
+                </div>
               </div>
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
                 <div className="text-[10px] text-zinc-400 font-sans">Privacy</div>
